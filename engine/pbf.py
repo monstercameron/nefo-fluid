@@ -14,6 +14,12 @@ pose per substep; projection gives the particles the wall's normal velocity), pe
 projection for buoyancy; implicit viscosity with no-slip walls, pbf.cu k_viscous, honey by kinematic viscosity; no
 artificial pressure, see __init__). Between frames the state buffers x, v (cell order; perm maps slots to original
 indices) may be edited in place: pokes, drain recycling, the bodies coupler (pv is a scratch sink).
+
+Neighbours and boundaries follow the audit of the WebGPU solver (webgpu/PBF_AUDIT.md sections 1-2): lists with a skin
+(radius and cells h + skin), a re-sort of the current iterate before some iterations ("rebuild"), no silent truncation
+over maxn (a cell scan instead; neighbour_stats()), and a projection that pushes out of every obstacle, clamps to the
+tank and repeats while pushes were needed, leaving an obstacle through a face inside the tank. Obstacle poses come from
+the caller per substep (set_obstacles), so there is no device clock to drift; at most MAXOBS obstacles (a ValueError).
 """
 
 import ctypes
@@ -30,7 +36,8 @@ from fluid import GRAVITY, KERNEL_RADIUS, MATERIALS, WALL_FILL, lattice_rest_den
 from engine import ARCH  # noqa: E402
 from runtime import Module, compile_ptx  # noqa: E402
 
-MAXN = 64            # ELL neighbour slots (rest lattice: 20 within h)
+MAXN = 64            # ELL neighbour slots (rest lattice: 20 within h, 36 within h + 1 spacing); more spill to a
+                     # cell scan (pbf.cu for_neighbours)
 MAXOBS = 16          # pbf.cu MAXOBS
 NMAT = 4             # pbf.cu NMAT
 HZ = 60
@@ -47,16 +54,25 @@ DEFAULTS = {
     # raced water; a kinematic value keeps honey honey at every particle count
     "kinematic_viscosity": {"honey": 0.05},
     "viscosity_iterations": 8,   # Jacobi sweeps of the implicit viscosity per substep (even: the last lands in v)
+    # neighbour list (webgpu/PBF_AUDIT.md section 1): radius and cell size h + skin spacings, built on x* each substep;
+    # rebuild "mid" re-sorts the current iterate and rebuilds the list before iteration I // 2, "every" before every
+    # iteration after the first (exact), "none" keeps the substep's list
+    # skin 1.0 with no rebuild: the cheapest setting under 0.3 % missing pairs at 10K (dam break 0.015 %, U-tube
+    # 0.11 %; skin 0.5 misses 1.5 % on the U-tube, 0.5 % with "mid")
+    "skin": 1.0,
+    "rebuild": "none",
 }
+REBUILDS = ("none", "mid", "every")
 
-_PTRS = "x v vs tx p0 p1 pst perm tperm mat tmat cellof rank count gstart gbsum nbcnt nb lambda comp spray fillv fgrad obs".split()
+_PTRS = ("x v vs tx p0 p1 pst perm tperm mat tmat cellof rank count gstart gbsum nbcnt nb ncell nbstat lambda comp spray "
+         "fillv fgrad obs").split()
 
 
 class _Params(ctypes.Structure):
     _fields_ = (
         [(n, ctypes.c_int) for n in "n maxn gnx gny nobs use_mat use_visc pad0".split()]
         + [(n, ctypes.c_float) for n in ("gcell dt inv_dt grav h inv_h hsq wC gradC inv_rho0 eps omega tank_w wall_r "
-                                         "max_move max_speed xsph scorr_k inv_shape_dq spacing").split()]
+                                         "max_move max_speed xsph scorr_k inv_shape_dq spacing list_sq").split()]
         + [("wf", ctypes.c_float * 8), ("mat_w", ctypes.c_float * NMAT), ("mat_visc", ctypes.c_float * NMAT)]
         + [(n, ctypes.c_uint64) for n in _PTRS]
     )
@@ -78,6 +94,9 @@ class PBFEngine:
         self.substeps = int(self.opts["substeps"])
         self.iterations = int(self.opts["iterations"])
         self.viscosity_iterations = 2 * max(1, int(self.opts["viscosity_iterations"]) // 2)
+        self.rebuild = self.opts["rebuild"]
+        if self.rebuild not in REBUILDS:
+            raise ValueError(f"PBF engine: rebuild must be one of {REBUILDS}, got {self.rebuild!r}")
         s, tw = scene.spacing, scene.tank_width
         self.h = h = KERNEL_RADIUS * s
         self.rho0 = lattice_rest_density(s, h)
@@ -89,7 +108,8 @@ class PBFEngine:
             raise ValueError(f"PBF engine supports at most {MAXOBS} obstacles, scene has {self.nobs}")
         self.material = None if material is None else material.to(self.device, torch.int32)
         height = 3.0 * max(tw, max(b[1] + b[3] for b in scene.blocks))
-        self.gcell = h * 1.0001
+        self.list_radius = h + float(self.opts["skin"]) * s
+        self.gcell = self.list_radius * 1.0001
         self.gnx = int(math.floor(tw / self.gcell)) + 4
         self.gny = int(math.ceil(height / self.gcell)) + 3
         self.cells = self.gnx * self.gny
@@ -100,7 +120,7 @@ class PBFEngine:
         b = self.buffers = {}
         for name in "x v vs vt tx p0 p1 pst pv fgrad".split():
             b[name] = torch.zeros((n, 2), **f32)
-        for name in "perm tperm mat tmat cellof rank nbcnt".split():
+        for name in "perm tperm mat tmat cellof rank nbcnt ncell".split():
             b[name] = torch.zeros(n, **i32)
         for name in "lambda comp spray fillv".split():
             b[name] = torch.zeros(n, **f32)
@@ -108,6 +128,7 @@ class PBFEngine:
         b["gstart"] = torch.zeros(self.cells, **i32)
         b["gbsum"] = torch.zeros(4096, **i32)
         b["nb"] = torch.zeros(maxn * n, **i32)
+        b["nbstat"] = torch.zeros(2, **i32)
         b["obs"] = torch.zeros((self.substeps, MAXOBS, 8), **f32)
 
         # solver constants (webgpu/fluid.js PBFEngine.setSolver)
@@ -138,6 +159,7 @@ class PBFEngine:
         p.gradC, p.inv_rho0, p.eps, p.omega = gradC, 1.0 / self.rho0, o["relaxation"] * norm2, o["omega"]
         p.tank_w, p.wall_r, p.max_move, p.max_speed = tw, 0.5 * s, o["max_move"] * s, o["max_speed"]
         p.xsph, p.scorr_k, p.inv_shape_dq, p.spacing = o["xsph"], o["scorr"] / norm2, 1.0 / _shape(o["scorr_dq"]), s
+        p.list_sq = self.list_radius ** 2
         for k, c in enumerate(WALL_FILL):
             p.wf[k] = c
         for m, (_, mass, _) in enumerate(MATERIALS):
@@ -204,6 +226,12 @@ class PBFEngine:
         """1 where a particle has fewer than 2 neighbours within 1.5 spacings, original order."""
         return self._original_order(self.buffers["spray"])
 
+    def neighbour_stats(self):
+        """(largest neighbour list, particle list builds over maxn) of the last frame; over maxn is not truncation
+        (those particles scan their cells)."""
+        most, over = self.buffers["nbstat"].tolist()
+        return most, over
+
     def state(self):
         return {"x": self.positions(), "v": self.velocities(), "previous_v": self.velocities()}
 
@@ -212,17 +240,33 @@ class PBFEngine:
     def _blocks(self, count, threads=256):
         return (count + threads - 1) // threads
 
+    def _sort(self, launch, pos):
+        """Exclusive scan of the cell counts, `launch` (the scatter), neighbour lists of pos."""
+        m, b = self.module, self.buffers
+        m.launch("k_scan_blocks", self.scan_blocks, 1024, b["count"], b["gstart"], b["gbsum"], self.cells)
+        m.launch("k_scan_top", 1, 1024, b["gbsum"], self.scan_blocks)
+        launch()
+        m.launch("k_neighbours", self._blocks(self.n), 256, pos)
+
+    def _rebuild_before(self, iteration):
+        if self.rebuild == "every":
+            return iteration > 0
+        return self.rebuild == "mid" and iteration == self.iterations // 2
+
     def step_eager(self):
         m, b, nb = self.module, self.buffers, self._blocks(self.n)
+        m.memset32(b["nbstat"])
         for sub in range(self.substeps):
             m.memset32(b["count"])
             m.launch("k_predict", nb, 256, sub)
-            m.launch("k_scan_blocks", self.scan_blocks, 1024, b["count"], b["gstart"], b["gbsum"], self.cells)
-            m.launch("k_scan_top", 1, 1024, b["gbsum"], self.scan_blocks)
-            m.launch("k_scatter", nb, 256)
-            m.launch("k_neighbours", nb, 256)
+            self._sort(lambda: m.launch("k_scatter", nb, 256), b["p0"])
             cur, other = b["p0"], b["p1"]
-            for _ in range(self.iterations):
+            for it in range(self.iterations):
+                if self._rebuild_before(it):   # re-sort the current iterate: slots move, so every slot array follows
+                    m.memset32(b["count"])
+                    m.launch("k_recount", nb, 256, cur)
+                    self._sort(lambda: (m.launch("k_rescatter", nb, 256, cur), m.launch("k_unscratch", nb, 256, cur)),
+                               cur)
                 m.launch("k_lambda", nb, 256, cur, sub)
                 m.launch("k_delta", nb, 256, cur, other, sub)
                 cur, other = other, cur
