@@ -6,7 +6,8 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "webgpu/demo.html", "webgpu/demo.js", "webgpu/fluid.js", "webgpu/tank3d.html", "webgpu/tank3d.js", "webgpu/shaders/**", "webgpu/weights/**",
+    paths: ["docs/**", "webgpu/demo.html", "webgpu/demo.js", "webgpu/fluid.js", "webgpu/tank3d.html", "webgpu/tank3d.js",
+            "webgpu/tank3d_flip.html", "webgpu/tank3d_flip.js", "webgpu/shaders/**", "webgpu/weights/**",
             ".github/workflows/pages.yml"]
   workflow_dispatch:
 
@@ -32,6 +33,7 @@ jobs:
           cp webgpu/demo.html _site/demo/index.html
           cp webgpu/demo.js webgpu/fluid.js _site/demo/
           cp webgpu/tank3d.html webgpu/tank3d.js _site/demo/
+          cp webgpu/tank3d_flip.html webgpu/tank3d_flip.js _site/demo/
           cp webgpu/shaders/*.wgsl _site/demo/shaders/
           for m in e5-b3-long e5-b35-long-j1 e5-b3-long-3lvl; do
             cp "webgpu/weights/$m.bin" "webgpu/weights/$m.json" _site/demo/weights/

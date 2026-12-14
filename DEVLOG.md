@@ -1025,3 +1025,61 @@ projected onto the mode; G_eff = rho omega^2 / k^2 with k^2 = (2 pi / W)^2 + (pi
 The prestress term is real: G_eff halves from 2.10 to 2.20 and the slosh period moves 1.29 -> 1.34 s, as predicted.
 But it floors at about 40-55 Pa: at 2.40 and with cubic 2.1 (negative predicted curvature) the mode still reverses
 and oscillates, the slosh never reaches 1.39 s, and tau stays 5.2-5.4 s. A second, h-independent rigidity remains.
+
+## 2026-12-14: 3D tank on a MAC grid: FLIP / APIC (tank3d_flip.*)
+
+New files beside the PBF tank (which stays the benchmark): `webgpu/tank3d_flip.html`, `tank3d_flip.js`,
+`shaders/flip3d.wgsl`, and `shaders/tank3d_flip_render.wgsl` (a copy of the PBF renderer, so the look is the same).
+Water depth 254.3 mm, the PBF tank's measured depth, so the theory period is the same 1.390 s.
+
+- **Grid:** cells sized for about 5.5 particles each: 32x17x14 at 19.7K, 44x22x18 at 47.5K (hx 2.3-3.1 cm). Staggered
+  velocities; the panes and the floor are grid faces, so free slip (u_n = 0) is exact.
+- **Seeding:** 2 x 2 particles per cell column in x-z, layers in y with the four sub-columns offset by a quarter layer,
+  so the trilinear sums are exact at rest.
+- **Free surface:** a column level set phi = y - h(x, z), where h = hy times the sum of the cell volume fractions
+  from the floor up to the first two-cell gap. Trilinear weights are a partition of unity, so h is exactly the
+  column's water volume: it has no sub-cell bias and moves continuously. A plain phi = 0.5 - f has an effective
+  surface stiffness that swings 0.67x-2x with the sub-cell position. Ghost fluid (theta = phi_l / (phi_l - phi_a),
+  floor 0.05) at every liquid-air face.
+- **Step** (2 substeps per frame): atomic fixed-point P2G (2^22) -> normalise and save u_old -> columns and cell types
+  -> gravity and solid faces -> rhs = div u - kappa (f - 1) / dt -> 40 red-black SOR sweeps (omega 1.7), warm-started
+  -> project -> 2 layers of velocity extrapolation -> G2P (FLIP 0.99 blend, or APIC with C = grad u) -> RK2
+  advection through the grid -> an anti-clustering shift down grad max(f - 1, 0).
+- **Bodies:** cells whose centre is inside a body are solid, and their faces take the body's velocity. The pressure
+  on liquid-body faces is summed as a force and torque on the body. An added-mass stabiliser (m_a = 0.5 rho V_sub,
+  with V_sub from the buoyant force) keeps the explicit coupling stable. Contacts are as in PBF.
+- **Volume correction:** kappa 0.05 with a 5% dead band let the interior compress by about 1% in 20 s of a 2 cm slosh
+  (occupied volume -1.2%, tau 26 s). kappa 0.1 with no dead band holds it at -0.04%, raises tau to 50 s, and leaves
+  the still pool unchanged, so that is the default.
+
+Measured (shared laptop GPU, hidden pane, scripted per-frame driver, GPU timestamps, 1280x720 or 709x1285):
+
+| | FLIP 0.99, 20K | APIC, 20K | FLIP 0.99, 50K | APIC, 50K | PBF default, 20K / 50K |
+|---|---|---|---|---|---|
+| slosh tau (9 mm, 40 s fit) | 60 s | 76 s | ~200 s | ~400 s | 5.7 s / 6.2 s |
+| period (theory 1.390 s) | 1.396 s | 1.394 s | 1.385 s | 1.386 s | 1.29 s / 1.30 s |
+| still pool rms, 10 s / 60 s | 0.08 / 0.16 mm/s | 0.6 / 0.19 | 0.06 / 0.04 | 0.18 / 0.07 | 3.3 mm/s (20K) |
+| occupied-volume drift, 60 s of a 2 cm slosh | +0.01% | -0.01% | -0.07% | -0.15% | - |
+| sim mean / p95 (ms) | 1.3 / 4.6-6.0 | 1.4 / 6.0 | 1.8-2.2 / 6.4-6.6 | 1.9-2.1 / 6.2-6.6 | 3.8-4.6 / 8.8-9.4; 9.9-10.0 / 14.8-14.9 |
+| sim + render p95 (ms) | 7.1-7.2 | 7.3-7.4 | 7.7-8.1 | 7.5-7.9 | 9.9-10.6; 16.1-16.4 |
+
+- **Earlier defaults** (kappa 0.05, dead band 0.05), 20K: FLIP tau 48 s at T 1.3903 s; APIC tau 91 s at T 1.386 s.
+- **Pressure residual:** max |r| / max |rhs| is 1.5e-5 at rest and about 5e-4 in a 2 cm slosh.
+- **Timings:** the p95 tail of about 6 ms does not depend on N and shows on the PBF page in the same session. It is
+  the shared GPU and per-frame sync, not the solver.
+- **Gentle poke** (50K): a 4 mm dip rebounds. The ring leaves at about 0.3-0.4 m/s and reaches the front and back
+  glass by 0.4-0.7 s. The glass rows then keep oscillating at 0.2-0.6 mm as the reflections return. The grid only
+  carries waves of 2 cells or more (4.5-6 cm), so the fine ring on screen is the render-only ripple layer (as in PBF).
+- **Splash:** the PBF splash (a 3.2 m/s outward burst) is a pure divergence, and the projection removes it. The FLIP
+  splash is an upward jet (3 m/s, R 8 cm, outward 1.5). Water reaches 20 cm above the surface, about 150 particles
+  rise more than 5 cm, but only 10-25 are free droplets. Everything is back down in 0.6 s.
+- **Bodies:** the stone sinks and rests (it creeps about 1 cm in 15 s). The ball floats too high (about 1 cm
+  submerged against about 3.3 cm) and the crate a little high (3 cm against 4.7 cm). Voxel coupling at 2-3 cm cells
+  is too coarse. Both ride the slosh stably.
+
+Known gaps:
+1. The render heightfield is still the PBF particle splat. Under motion its mean reads 0.8-1.6% low (estimator bias as
+   the top layer disorders), so the drawn surface sits a few mm below the solver's column surface.
+2. The column surface assumes no overhangs (a breaking crest or an air pocket under a body is approximated).
+3. tau at 50K comes from 8-18% decay in 40 s, so it is rough.
+4. Free droplets are few at this cell size.
