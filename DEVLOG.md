@@ -855,3 +855,31 @@ render looks and works like a real fish tank but in real time".
   dam-break front at 0.5 s is 1.57 m (exact about 1.51 m), with run-up, a returning wave and slosh; the U-tube
   overshoots and equalises by 5 s; a poke gives a crater and ripples that cross the pool. GPU time per frame:
   0.59 / 0.72 / 0.79 ms at 1.8K / 5K / 10K. Details: `webgpu/WEBGPU_LOG.md`, "Classical PBF reference in the demo".
+
+### 2026-12-14: real-time 3D fish tank in WebGPU (agent: 3D tank)
+- New standalone page `webgpu/tank3d.html` (+ `tank3d.js`, `shaders/pbf3d.wgsl`, `shaders/tank3d_render.wgsl`),
+  deployed at `demo/tank3d.html`. Everything runs on the GPU. The only readback is an async stats copy every 8 frames.
+- **Sim:** 3D PBF.
+  - Kernel: Wendland C2 with h = 2.1 spacings. Rest density and the wall-fill table are calibrated on the lattice.
+  - Neighbours: a list with a 0.4-spacing skin, capacity 128, with overflow and skin-violation counters. Both read
+    0 in every run.
+  - Solver: 3 substeps x 4 iterations, omega 0.7, eps 0.05, s_corr 0.05, XSPH 0.02.
+  - The density constraint is two-sided inside the bulk (density ratio > 0.92) and one-sided at the free surface.
+  - Projection order: glass, then bodies, then glass. The step counter is a u32.
+  - Bodies (ball, crate, stone) are two-way coupled through equal and opposite fixed-point impulses.
+- **Tank:** 1.0 x 0.42 m, water 0.258 m deep. The 20K / 35K / 50K options give 18,975 / 33,264 / 48,825 particles.
+- **Renderer:** analytic ray tracer over a 160x68 water heightfield built from the particles, with:
+  - glass panes (green edges), Fresnel, refraction, total internal reflection and Beer-Lambert tint;
+  - caustics from the real surface (1/det of the refraction map, exactly 1 when flat);
+  - body shadows, a light bar, gravel and a table;
+  - spray drawn as droplet sprites with a narrow bilateral filter.
+- **Measured (20K, shared laptop GPU, hidden pane):**
+  - Untouched: RMS speed 3.97 mm/s at 10 s and 0.15 mm/s at 60 s.
+  - Surface: rms 0.3 mm, max slope 0.04.
+  - Volume: mean level 258.05 -> 257.84 mm over 60 s; mean density ratio 1.0254 -> 1.0250.
+  - Bodies: the stone sinks and rests. The ball floats about 20 mm deep and the crate about 0.47 submerged; both
+    settle in about 1 s.
+  - GPU p95 sim + render: 6.7 ms (20K), 6.5 ms (35K), 8.6 ms (50K), at 800x480.
+- **Still fake:** short waves damp within about 0.5 s and the whole-tank slosh within about 2 s. The damping does
+  not change with omega, XSPH, s_corr, iterations, substeps or resolution. Splashes make a mound and brief foam but
+  almost no free droplets.
