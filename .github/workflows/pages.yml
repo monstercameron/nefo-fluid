@@ -1,0 +1,52 @@
+# GitHub Pages: the paper (docs/, at the site root) plus the WebGPU water-tank demo (/demo/), assembled from the
+# repository without duplicating source: the demo page, its JS, the WGSL shaders and the three demo models' weights
+# come straight from webgpu/.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "webgpu/demo.html", "webgpu/demo.js", "webgpu/fluid.js", "webgpu/shaders/**", "webgpu/weights/**",
+            ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble _site
+        run: |
+          set -euo pipefail
+          mkdir -p _site/demo/shaders _site/demo/weights
+          cp -r docs/. _site/
+          cp webgpu/demo.html _site/demo/index.html
+          cp webgpu/demo.js webgpu/fluid.js _site/demo/
+          cp webgpu/shaders/*.wgsl _site/demo/shaders/
+          for m in e5-b3-long e5-b35-long-j1 e5-b3-long-3lvl; do
+            cp "webgpu/weights/$m.bin" "webgpu/weights/$m.json" _site/demo/weights/
+          done
+          find _site -type f | sort
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -72,7 +72,7 @@ struct Params {
 
 override USE_X: u32 = 1u;   // sort / neighbours on the step-start positions (1) or the candidate (0)
 override SCAN: u32 = 0u;    // 0: fine-grid cell counts, 1: coarse cell sizes
-override VIS: u32 = 0u;     // neighbours for viscosity (step start, weights only)
+override VIS: u32 = 0u;     // 1: neighbours for viscosity (step start, weights only); 2: candidate, no coarse claims
 override LVL: u32 = 0u;     // coarse level
 
 // particle vec2 segments (index seg * n + i)
@@ -350,7 +350,7 @@ fn k_neighbours(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invoca
       let Cc = rho * U.ph2.y + (S + Fl - S * Fl) - 1.0;
       F[U.fo.x + i] = max(Cc, 0.0);
       // claim coarse cells (compact ids on first touch)
-      for (var L = 0u; L < U.sz2.y; L++) {
+      for (var L = 0u; L < select(U.sz2.y, 0u, VIS == 2u); L++) {   // VIS = 2 (Jacobi finish): no claims
         let slot = U.cmap[L] + coarse_key(L, xi);
         if (atomicLoad(&A[slot]) == -1) {
           loop {

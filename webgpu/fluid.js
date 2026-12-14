@@ -89,7 +89,15 @@ export const PIPELINES = {
   coarse_block8_0: ["k_coarse_block_8r", { LVL: 0 }], coarse_block8_1: ["k_coarse_block_8r", { LVL: 1 }], coarse_block8_2: ["k_coarse_block_8r", { LVL: 2 }],
   post_pre: ["k_post_pre", {}], post_block: ["k_post_block", {}], scale: ["k_scale", {}], apply: ["k_apply", {}],
   finish: ["k_finish", {}],
+  // shaders/extras.wgsl: Jacobi finish, energy limiter / damping / spray stats, pointer poke
+  neighbours_j: ["k_neighbours", { VIS: 2 }], jacobi: ["k_jacobi", {}], jacobi_commit: ["k_jacobi_commit", {}],
+  energy0: ["k_energy_part", { EMODE: 0 }], energy1: ["k_energy_part", { EMODE: 1 }],
+  etotal0: ["k_energy_total", { EMODE: 0 }], etotal1: ["k_energy_total", { EMODE: 1 }],
+  scale_v: ["k_scale_v", {}], poke: ["k_poke", {}],
 };
+
+// demo scalars in F (shaders/extras.wgsl EX_*)
+const EX_LIMIT = 5, EX_POKE = 8, EX_WORDS = 16;
 
 const cdiv = (a, b) => Math.floor((a + b - 1) / b);
 
@@ -127,17 +135,17 @@ function float32ToFloat16Array(src) {
 
 export async function loadShaderSources(base = "shaders/") {
   const get = (f) => fetch(base + f).then((r) => r.text());
-  const [fluid, sg, wg, fluid16, sg8, wg8] = await Promise.all([
+  const [fluid, sg, wg, fluid16, sg8, wg8, extras] = await Promise.all([
     get("fluid.wgsl"), get("rowsum_sg.wgsl"), get("rowsum_wg.wgsl"),
-    get("fluid_f16.wgsl"), get("rowsum8_sg.wgsl"), get("rowsum8_wg.wgsl"),
+    get("fluid_f16.wgsl"), get("rowsum8_sg.wgsl"), get("rowsum8_wg.wgsl"), get("extras.wgsl"),
   ]);
-  return { fluid, sg, wg, fluid16, sg8, wg8 };
+  return { fluid, sg, wg, fluid16, sg8, wg8, extras };
 }
 
 export function buildSource(src, useSG, useF16 = false) {
   const hdr = (useF16 ? "enable f16;\n" : "") + (useSG ? "enable subgroups;\n" : "");
-  if (useF16) return hdr + (useSG ? src.sg8 : src.wg8) + "\n" + src.fluid16;
-  return hdr + (useSG ? src.sg : src.wg) + "\n" + src.fluid;
+  const body = useF16 ? (useSG ? src.sg8 : src.wg8) + "\n" + src.fluid16 : (useSG ? src.sg : src.wg) + "\n" + src.fluid;
+  return hdr + body + "\n" + src.extras;
 }
 
 export async function loadWeights(base) {
@@ -202,7 +210,7 @@ export class FluidEngine {
     this.aWords = take(ao, [["gcount", this.cells], ["ccount", 4], ["cprev", 4], ["misc", 4], ["csize", L * n],
       ...this.levels.map((_, l) => [`cmap${l}`, cnx[l] * cny[l]])]);
     this.fWords = take(fo, [["pres", n], ["nbw", maxn * n], ["vnbw", this.useVisc ? maxn * n : 1],
-      ["gpart", 2 * this.pwg], ["ppart", WIDTH * this.tileWg], ["red", 16]]);
+      ["gpart", 2 * this.pwg], ["ppart", WIDTH * this.tileWg], ["red", 16], ["expart", 3 * this.pwg], ["ex", EX_WORDS]]);
     const cl = [];
     for (let l = 0; l < L; l++) cl.push([`cmean${l}`, 48 * cmax[l]], [`cdelta${l}`, 48 * cmax[l]]);
     this.cVec2 = take(co, cl);
@@ -235,7 +243,7 @@ export class FluidEngine {
       io2: [io.vnb, io.cof, io.crank, io.cstart], io3: [io.cmem, io.ckey, io.gstart, io.gbsum], io4: [io.cbsum, 0, 0, 0],
       ao: [ao.gcount, ao.ccount, ao.cprev, ao.misc], ao2: [ao.csize, 0, 0, 0],
       cmap: pad4(this.levels.map((_, l) => ao[`cmap${l}`])),
-      fo: [fo.pres, fo.nbw, fo.vnbw, fo.gpart], fo2: [fo.ppart, fo.red, 0, 0],
+      fo: [fo.pres, fo.nbw, fo.vnbw, fo.gpart], fo2: [fo.ppart, fo.red, fo.expart, fo.ex],
       cmean: pad4(this.levels.map((_, l) => co[`cmean${l}`])), cdelta: pad4(this.levels.map((_, l) => co[`cdelta${l}`])),
       xo: [xo.h0, xo.y0, xo.h2, xo.y4], cy: pad4(this.levels.map((_, l) => xo[`cy${l}`])),
       wo0: [wofs("e1"), wofs("e1b"), wofs("e2"), wofs("e2b")], wo1: [wofs("onw"), wofs("onb"), wofs("d1"), wofs("d1b")],
@@ -244,6 +252,7 @@ export class FluidEngine {
     this.source = buildSource(src, useSG, this.useF16);
     this._createResources(net.weights);
     this.loadState(init.x, init.v);
+    this.setControls();
   }
 
   _uniformBytes() {
@@ -351,10 +360,42 @@ export class FluidEngine {
 
   planFinish() { return [["finish_step", [["finish", this.pwg]]]]; }
 
-  planStep(iterations) {
+  // one classical Jacobi iteration (engine/engine.py jacobi_iteration): sort, neighbours without coarse claims,
+  // gradient, Jacobi move
+  planJacobi() {
+    const cw = cdiv(this.cells, 256), pw = this.pwg;
+    return [["jacobi", [["clear_cells", cw], ["count_c", pw], ["scan_cells", cdiv(this.cells, 4096)], ["top_cells", 1],
+      ["scatter_c", pw], ["neighbours_j", pw], ["gradient", pw], ["jacobi", pw], ["jacobi_commit", pw]]]];
+  }
+
+  planStep(iterations, jacobi = 0) {
     let p = this.planBegin();
     for (let k = 0; k < iterations; k++) p = p.concat(this.planIteration());
+    for (let j = 0; j < jacobi; j++) p = p.concat(this.planJacobi());
     return p.concat(this.planFinish());
+  }
+
+  // runtime stabilisers (viewer3d/server.py step): energy at the step start (after any poke) ...
+  planEnergyStart() { return [["energy_start", [["energy0", this.pwg], ["etotal0", 1]]]]; }
+
+  // ... and after the step: limiter x damping factor, spray stats; scaleV applies the factor to v
+  planEnergyEnd(scaleV) {
+    const ops = [["energy1", this.pwg], ["etotal1", 1]];
+    if (scaleV) ops.push(["scale_v", this.pwg]);
+    return [["energy_end", ops]];
+  }
+
+  planPoke() { return [["poke", [["poke", this.pwg]]]]; }
+
+  // limiter on/off and damping factor per step (1 = off), read by k_energy_total
+  setControls({ limit = false, damp = 1 } = {}) {
+    this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + EX_LIMIT), new Float32Array([limit ? 1 : 0, damp]));
+  }
+
+  // poke parameters for the next planPoke dispatch (shaders/extras.wgsl k_poke): centre and radius (m), cursor velocity
+  // (m/s) with the pull towards it (0..1), outward burst (m/s)
+  setPoke(cx, cy, radius, ux, uy, pull, burst) {
+    this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + EX_POKE), new Float32Array([cx, cy, radius, ux, uy, burst, pull]));
   }
 
   // all stages in one compute pass; timestampWrites optional
@@ -368,7 +409,9 @@ export class FluidEngine {
     pass.end();
   }
 
-  encodeStep(encoder, iterations, timestampWrites) { this.encode(encoder, this.planStep(iterations), timestampWrites); }
+  encodeStep(encoder, iterations, timestampWrites, jacobi = 0) {
+    this.encode(encoder, this.planStep(iterations, jacobi), timestampWrites);
+  }
 
   loadState(x, v, pv = null) {
     const n = this.n, q = this.device.queue, ps = this.bufs.PS;

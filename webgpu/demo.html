@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water tank: a learned fluid solver in your browser (WebGPU) - nefo-fluid</title>
+<meta name="description" content="A 2D water tank stepped by a learned implicit-Euler optimizer (graph network) on your GPU through WebGPU. Poke the water, switch models, iterations and stabilisers.">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e12; --panel: #12161c; --line: #222a33; --ink: #dfe6ee; --ink-2: #93a1b0; --ink-3: #5f6b78;
+    --accent: #5cc8f0; --warn: #f0a35c; --over: #f06c5c;
+    --sans: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+           padding: 14px 20px 10px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+  header h1 span { color: var(--ink-2); font-weight: 400; }
+  header nav { font-size: 13px; display: flex; gap: 18px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 18px 20px; max-width: 1560px; margin: 0 auto; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .stage { position: relative; }
+  canvas#tank { display: block; width: 100%; aspect-ratio: 1.74 / 1.04; border-radius: 6px; background: #090b0e;
+                touch-action: none; cursor: crosshair; }
+  .hint { color: var(--ink-3); font-size: 12px; margin-top: 8px; }
+  #status { position: absolute; right: 14px; top: 12px; font: 12px var(--mono); color: var(--ink-2); }
+  /* stats overlay */
+  .stats { position: absolute; left: 12px; top: 12px; background: rgba(9, 12, 16, 0.78); border: 1px solid var(--line);
+           border-radius: 6px; padding: 10px 12px; font: 12px/1.5 var(--mono); min-width: 232px; pointer-events: none;
+           backdrop-filter: blur(3px); }
+  .stats .big { font-size: 22px; line-height: 1.1; color: var(--ink); }
+  .stats .big small { font-size: 12px; color: var(--ink-2); }
+  .stats .row { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
+  .stats .row b { color: var(--ink); font-weight: 400; }
+  .meter { height: 5px; background: #1f2731; border-radius: 3px; margin: 6px 0 8px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: var(--accent); transition: width 0.25s linear; }
+  .meter > div.over { background: var(--over); }
+  .stats .src { color: var(--ink-3); font-size: 11px; margin-top: 4px; }
+  /* controls */
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; align-self: start; }
+  aside h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  select { width: 100%; background: #0e1217; color: var(--ink); border: 1px solid var(--line); border-radius: 5px;
+           padding: 6px 8px; font: inherit; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button, .buttons button { background: #0e1217; color: var(--ink-2); border: 1px solid var(--line); border-radius: 5px;
+           padding: 5px 9px; font: 13px var(--sans); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #173447; border-color: #2f6f92; color: var(--ink); }
+  .seg button:hover, .buttons button:hover { border-color: #3a4756; color: var(--ink); }
+  .toggle { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; cursor: pointer; }
+  .toggle input { margin-top: 3px; accent-color: var(--accent); }
+  .toggle small { display: block; color: var(--ink-3); font-size: 12px; }
+  .buttons { display: flex; gap: 8px; margin-top: 16px; }
+  .buttons button { flex: 1; padding: 7px 9px; color: var(--ink); }
+  .note { color: var(--ink-3); font-size: 12px; margin: 14px 0 0; }
+  .about { max-width: 1560px; margin: 0 auto; padding: 0 20px 40px; color: var(--ink-2); font-size: 13px; }
+  .about p { max-width: 70rem; margin: 6px 0; }
+  code { font: 12px var(--mono); color: var(--ink); }
+  /* no WebGPU */
+  #fallback { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(9, 11, 14, 0.94); border-radius: 6px; }
+  #fallback[hidden] { display: none; }
+  #fallback div { max-width: 34rem; padding: 24px; text-align: center; }
+  #fallback h2 { font-size: 18px; margin: 0 0 8px; }
+  #fallback p { color: var(--ink-2); margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Water tank <span>&middot; a learned fluid solver running on your GPU (WebGPU)</span></h1>
+  <nav><a href="../">Read the paper</a><a href="https://github.com/monstercameron/nefo-fluid">Source on GitHub</a></nav>
+</header>
+
+<div class="layout">
+  <div>
+    <div class="stage">
+      <canvas id="tank" aria-label="2D water tank simulation. Click or drag to splash the water."></canvas>
+      <div class="stats" aria-live="off">
+        <div class="big"><span id="s-ms">–</span> <small>ms / step</small></div>
+        <div class="meter"><div id="s-bar"></div></div>
+        <div class="row">budget (4 ms) <b id="s-pct">–</b></div>
+        <div class="row">model <b id="s-model">–</b></div>
+        <div class="row">iterations <b id="s-kj">–</b></div>
+        <div class="row">particles <b id="s-n">–</b></div>
+        <div class="row">spray <b id="s-spray">–</b></div>
+        <div class="row">stabilisers <b id="s-stab">–</b></div>
+        <div class="row">display <b><span id="s-fps">–</span> fps</b></div>
+        <div class="row">sim time <b id="s-t">–</b></div>
+        <div class="src"><span id="s-src"></span> &middot; <span id="gpu"></span></div>
+      </div>
+      <div id="status">starting...</div>
+      <div id="fallback" hidden><div>
+        <h2 id="fallback-title"></h2>
+        <p id="fallback-detail"></p>
+        <p><a href="../">Read the paper instead</a></p>
+      </div></div>
+    </div>
+    <div class="hint">Click to splash, drag to push the water around. <kbd>Space</kbd> pauses, <kbd>R</kbd> resets.</div>
+  </div>
+
+  <aside>
+    <h2>Model</h2>
+    <select id="model" aria-label="model"></select>
+    <h2>Learned iterations K</h2>
+    <div class="seg" id="k" role="group" aria-label="learned iterations"></div>
+    <h2>Jacobi finish J</h2>
+    <div class="seg" id="j" role="group" aria-label="Jacobi iterations"></div>
+    <h2>Stabilisers</h2>
+    <label class="toggle"><input type="checkbox" id="limit"><span>Energy limiter<small>scale velocities so a step never adds mechanical energy</small></span></label>
+    <label class="toggle"><input type="checkbox" id="damp"><span>Damping<small>velocities &times; 0.99 per step</small></span></label>
+    <h2>Particles</h2>
+    <div class="seg" id="np" role="group" aria-label="particle count"></div>
+    <h2>Scene</h2>
+    <div class="seg" id="scene" role="group" aria-label="scene"></div>
+    <div class="buttons"><button id="reset" type="button">Reset</button><button id="pause" type="button" aria-pressed="false">Pause</button></div>
+    <p class="note">60 Hz steps. Each step is K iterations of the graph-network optimizer plus J classical Jacobi iterations, all in WGSL compute shaders with no CPU readback.</p>
+  </aside>
+</div>
+
+<div class="about">
+  <p>Every frame, the water advances one implicit-Euler time step (1/60 s): the new particle positions minimise an
+  energy of inertia, incompressibility and gravity, and a small graph network proposes the moves. The three models are
+  the best of the latest 10&nbsp;s energy benchmark. Without stabilisers the learned step slowly injects energy
+  (visible as spray); the limiter and damping are the runtime fixes discussed in the paper.
+  The 4&nbsp;ms budget is the slice of a 16.7&nbsp;ms game frame a fluid could get.</p>
+</div>
+
+<script type="module" src="demo.js"></script>
+</body>
+</html>

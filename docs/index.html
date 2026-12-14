@@ -64,6 +64,8 @@
 
 <p>This report asks whether the same idea transfers to a <b>particle fluid</b>, where incompressibility is a global, elliptic constraint, under the constraints a game imposes. Our north star is concrete. At 60&nbsp;Hz the fluid gets <b>4&nbsp;ms of GPU time per frame</b>, with 2&nbsp;ms as a stretch goal. The cost must be predictable. The simulation must never diverge. It must look right: no spray, no wall-sticking, bounded compression. And it should scale toward 10&nbsp;K&ndash;100&nbsp;K particles on one GPU. The baseline to beat is game-grade PBF, not converged accuracy.</p>
 
+<p><b>Live demo.</b> A 2D water tank runs the WGSL engine (&sect;4.2) with the three best current models in your browser: <a href="demo/">open the demo</a> (needs WebGPU).</p>
+
 <p>Our contributions are:</p>
 <ul>
 <li>An <b>incremental-potential formulation</b> of a 2D particle fluid that a NeDO-style optimizer can train on (&sect;3.1). It includes a wall-fill term calibrated against the discrete lattice, which removes a 2.5&ndash;3.8% spurious over-pressure at the walls.</li>
@@ -157,6 +159,7 @@
 <p>The same step is written as WGSL compute shaders. It runs in Chrome (Dawn) and natively on Vulkan through wgpu-py, with no CPU readback; the browser demo draws straight from the particle storage buffer. GNN activations are stored as fp16 through <code>pack2x16float</code> and the math is fp32. WGSL has no portable matrix instructions, so the MLP tiles use scalar FMAs: 128-invocation workgroups own 32-row tiles, with a 4&times;6 register fragment per invocation.</p>
 <p><b>Correctness.</b> <code>check.py</code> keeps the PTX tolerances unchanged and passes for v5, v6-game and the three-level v7. One criterion was changed: the bulk metrics are compared as <em>ensemble means</em>, the reference plus 4 chaos twins against 24 engine runs. At 60&nbsp;Hz \(K=5\), a single run of the reference's own twin, or a rerun of the PTX engine, already fails the per-point comparison.</p>
 <p>Browser and native agree to \(3.4\cdot10^{-5}\,s\) RMSE after one step; after that the difference grows like the chaos twin's.</p>
+<p><b>Demo.</b> The <a href="demo/">browser demo</a> runs the three best models of the 10&nbsp;s energy bench (e5-b3-long, e5-b35-long-j1, e5-b3-long-3lvl) at 1.8&nbsp;K&ndash;10&nbsp;K particles, with a classical Jacobi finish, the energy limiter and damping of &sect;7.1 as GPU kernels, and pointer splashes.</p>
 
 <h3><span class="num">4.3</span>Training fleet (<code>fleet/</code>)</h3>
 <p>All training after batch&nbsp;0 ran on rented single-GPU RTX&nbsp;5090 boxes on Vast.ai at about $0.47&ndash;0.48 per hour each. Each box ran two jobs; the DEVLOG reports 48&ndash;53 training steps/s per job for the early multiscale jobs. Steps/s over whole runs vary from 13 to 54 (<code>results/training_runs.csv</code>) with model size and co-tenancy.</p>
