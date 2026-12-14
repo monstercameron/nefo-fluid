@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeFO-Fluid: learned optimizer for a 2D dam break</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --line: #2a3340; --text: #d8dee6; --muted: #8b96a5;
+    --learned: #4fc3f7; --jacobi: #ffb74d; --pbf: #ef5350; --lbfgs: #ba68c8; --ref: #81c784;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 14px 20px 6px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); max-width: 980px; }
+  #stage { position: relative; margin: 10px 20px; height: 58vh; min-height: 360px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .label { position: absolute; padding: 6px 10px; font-size: 13px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  .label b { display: block; }
+  .label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #controls { display: flex; gap: 12px; align-items: center; margin: 0 20px; flex-wrap: wrap; }
+  #controls input[type=range] { flex: 1; min-width: 200px; }
+  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  #time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 120px; }
+  #charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 20px 24px; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .chart h2 { font-size: 14px; margin: 0 0 2px; }
+  .chart p { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+  .chart canvas { width: 100%; height: 220px; display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: middle; }
+  #convTabs { display: flex; gap: 6px; margin-bottom: 6px; }
+  #convTabs button.active { border-color: var(--learned); }
+  #error { color: var(--pbf); margin: 20px; }
+  @media (max-width: 900px) { #charts { grid-template-columns: 1fr; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<header>
+  <h1>Learned optimizer for fluids (NeDO-style), 2D dam break</h1>
+  <p>Each time step is an energy minimization (inertia + one-sided incompressibility + walls). The learned optimizer sees only
+     gradient history and was trained with no simulation data. Colour shows compression (white = rest density, red = squeezed).</p>
+</header>
+<div id="stage"></div>
+<div id="controls">
+  <button id="play">Pause</button>
+  <input id="scrub" type="range" min="0" max="0" value="0">
+  <span id="time"></span>
+  <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+  <select id="sceneSelect"></select>
+</div>
+<div id="charts">
+  <div class="chart">
+    <h2>Density error over time</h2>
+    <p>Mean positive compression per particle (%), log scale. Lower is more incompressible.</p>
+    <canvas id="errorChart"></canvas>
+    <div class="legend" id="errorLegend"></div>
+  </div>
+  <div class="chart">
+    <h2>Solver convergence on one frozen time step</h2>
+    <p id="convNote">Relative energy gap (E − E*) / (E₀ − E*) vs iterations, log scale.</p>
+    <div id="convTabs"></div>
+    <canvas id="convChart"></canvas>
+    <div class="legend" id="convLegend"></div>
+  </div>
+</div>
+<div id="error"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+{
+ "backend": "Vulkan",
+ "hz": 60,
+ "weights": "v5-ms-20k",
+ "steps_per_burst": 10,
+ "repeats": 9,
+ "rows": [
+  {
+   "particles": 1800,
+   "ms_per_step": {
+    "3": 1.6919,
+    "5": 5.3311,
+    "10": 10.7186
+   },
+   "ms_per_step_median": {
+    "3": 3.2631,
+    "5": 6.2029,
+    "10": 12.4335
+   },
+   "pct_budget": {
+    "3": 42.3,
+    "5": 133.3,
+    "10": 268.0
+   },
+   "ptx_ms_per_step": {
+    "3": 0.579,
+    "5": 0.9222,
+    "10": 1.7463
+   },
+   "max_neighbours": 25
+  },
+  {
+   "particles": 10011,
+   "ms_per_step": {
+    "3": 7.7313,
+    "5": 15.2357,
+    "10": 28.3891
+   },
+   "ms_per_step_median": {
+    "3": 10.0044,
+    "5": 18.7075,
+    "10": 33.693
+   },
+   "pct_budget": {
+    "3": 193.3,
+    "5": 380.9,
+    "10": 709.7
+   },
+   "ptx_ms_per_step": {
+    "3": 1.6135,
+    "5": 2.519,
+    "10": 5.3126
+   },
+   "breakdown_ms": {
+    "begin_step": 0.0253,
+    "sort": 0.0201,
+    "neighbours": 0.0079,
+    "gradient": 0.01,
+    "encode": 0.0632,
+    "members": 0.009,
+    "block_fine": 0.8073,
+    "coarse_pre0": 0.0096,
+    "coarse_block0": 0.083,
+    "coarse_pre1": 0.003,
+    "coarse_block1": 0.0009,
+    "post_pre": 0.0175,
+    "post_block": 0.923,
+    "scale": 0.0004,
+    "apply": 0.0008,
+    "finish_step": 0.0006
+   },
+   "breakdown_step_estimate_ms": {
+    "3": 5.893,
+    "5": 9.8044,
+    "10": 19.5829
+   },
+   "ptx_breakdown_ms": {
+    "begin_step": 0.0223,
+    "sort": 0.0118,
+    "neighbours": 0.0291,
+    "gradient": 0.0101,
+    "encode": 0.0396,
+    "members": 0.0097,
+    "block_fine": 0.1148,
+    "coarse_pre0": 0.0079,
+    "coarse_block0": 0.0135,
+    "coarse_pre1": 0.0188,
+    "coarse_block1": 0.0123,
+    "post_pre": 0.0163,
+    "post_block": 0.1373,
+    "scale": 0.0098,
+    "apply": 0.0041,
+    "finish_step": 0.0041
+   },
+   "max_neighbours": 25
+  },
+  {
+   "particles": 49928,
+   "ms_per_step": {
+    "3": 30.888,
+    "5": 57.4501,
+    "10": 101.0769
+   },
+   "ms_per_step_median": {
+    "3": 41.2561,
+    "5": 61.8531,
+    "10": 120.2404
+   },
+   "pct_budget": {
+    "3": 772.2,
+    "5": 1436.3,
+    "10": 2526.9
+   },
+   "ptx_ms_per_step": {
+    "3": 8.6673,
+    "5": 13.8463,
+    "10": 19.1121
+   },
+   "max_neighbours": 28
+  },
+  {
+   "particles": 100128,
+   "ms_per_step": {
+    "3": 57.3866,
+    "5": 56.2261,
+    "10": 117.666
+   },
+   "ms_per_step_median": {
+    "3": 78.1142,
+    "5": 102.7171,
+    "10": 219.3743
+   },
+   "pct_budget": {
+    "3": 1434.7,
+    "5": 1405.7,
+    "10": 2941.7
+   },
+   "ptx_ms_per_step": {
+    "3": 14.9523,
+    "5": 23.1239,
+    "10": 40.6506
+   },
+   "breakdown_ms": {
+    "begin_step": 0.1374,
+    "sort": 0.0569,
+    "neighbours": 0.2384,
+    "gradient": 0.0261,
+    "encode": 0.8399,
+    "members": 0.028,
+    "block_fine": 6.2678,
+    "coarse_pre0": 0.0277,
+    "coarse_block0": 0.0828,
+    "coarse_pre1": 0.0185,
+    "coarse_block1": 0.0783,
+    "post_pre": 0.2291,
+    "post_block": 7.0939,
+    "scale": 0.0004,
+    "apply": 0.0067,
+    "finish_step": 0.0044
+   },
+   "breakdown_step_estimate_ms": {
+    "3": 45.1253,
+    "5": 75.1143,
+    "10": 150.0868
+   },
+   "ptx_breakdown_ms": {
+    "begin_step": 0.0939,
+    "sort": 0.0289,
+    "neighbours": 0.1954,
+    "gradient": 0.0242,
+    "encode": 0.1848,
+    "members": 0.0237,
+    "block_fine": 1.3256,
+    "coarse_pre0": 0.0705,
+    "coarse_block0": 0.0581,
+    "coarse_pre1": 0.0586,
+    "coarse_block1": 0.0212,
+    "post_pre": 0.1532,
+    "post_block": 1.1911,
+    "scale": 0.0136,
+    "apply": 0.0123,
+    "finish_step": 0.0102
+   },
+   "max_neighbours": 34
+  }
+ ],
+ "features": {
+  "backend": "Vulkan",
+  "adapter": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+  "subgroups": true,
+  "timestamps": true,
+  "f16_storage": "pack2x16float (core WGSL)",
+  "shader_f16_math": false
+ }
+}

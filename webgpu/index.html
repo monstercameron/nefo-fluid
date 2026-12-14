@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NeFO learned fluid - WebGPU</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #c9d1d9; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  header { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 12px; background: #161b22; }
+  header label { display: flex; gap: 6px; align-items: center; }
+  select, button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; padding: 2px 6px; font: inherit; }
+  #wrap { position: relative; padding: 8px 12px; }
+  canvas { width: 100%; max-width: 1200px; aspect-ratio: 1.6 / 0.9; display: block; background: #05080c; border: 1px solid #30363d; }
+  #stats { position: absolute; top: 16px; left: 22px; background: rgba(13,17,23,.82); padding: 6px 10px; border-radius: 4px; white-space: pre; }
+  #budget { height: 6px; width: 220px; background: #30363d; margin-top: 4px; }
+  #budget > div { height: 100%; background: #3fb950; }
+  pre#out { padding: 0 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <strong>NeFO learned fluid / WebGPU</strong>
+  <label>particles <select id="np"><option selected>1800</option><option>10000</option><option>50000</option><option>100000</option></select></label>
+  <label>K <select id="k"><option selected>3</option><option>5</option><option>10</option></select></label>
+  <label>weights <select id="w"><option selected>c3-2lvl</option><option>v7-60hz-3lvl</option><option>v5-ms-20k</option><option>v6-game</option></select></label>
+  <button id="reset">reset</button><button id="pause">pause</button>
+  <span id="feat"></span>
+</header>
+<div id="wrap"><canvas id="c"></canvas><div id="stats">starting...</div></div>
+<pre id="out"></pre>
+<script type="module" src="main.js"></script>
+</body>
+</html>

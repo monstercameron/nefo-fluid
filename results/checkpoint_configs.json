@@ -1,0 +1,2187 @@
+{
+ "c3-120hz-b234": {
+  "checkpoint": "runs/fleet/c3-120hz-b234/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    2,
+    3,
+    4
+   ],
+   "hz_range": [
+    120.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-2lvl": {
+  "checkpoint": "runs/fleet/c3-2lvl/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-2lvl-ft200": {
+  "checkpoint": "runs/fleet/c3-2lvl-ft200/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-60hz-b35": {
+  "checkpoint": "runs/fleet/c3-60hz-b35/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5
+   ],
+   "hz_range": [
+    60.0,
+    60.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-base": {
+  "checkpoint": "runs/fleet/c3-base/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-base-s1": {
+  "checkpoint": "runs/fleet/c3-base-s1/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 1,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-base-s2": {
+  "checkpoint": "runs/fleet/c3-base-s2/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 2,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-w48": {
+  "checkpoint": "runs/fleet/c3-w48/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 48,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 120820,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-w48-cr2": {
+  "checkpoint": "runs/fleet/c3-w48-cr2/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 48,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 2
+  },
+  "parameters": 184468,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "c3-w64": {
+  "checkpoint": "runs/fleet/c3-w64/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 64,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 213316,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-60-tw8": {
+  "checkpoint": "runs/fleet/e4-60-tw8/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5
+   ],
+   "hz_range": [
+    60.0,
+    60.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-b3": {
+  "checkpoint": "runs/fleet/e4-b3/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-b35-tw8": {
+  "checkpoint": "runs/fleet/e4-b35-tw8/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-long": {
+  "checkpoint": "runs/fleet/e4-long/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-long-tw8": {
+  "checkpoint": "runs/fleet/e4-long-tw8/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-tw16": {
+  "checkpoint": "runs/fleet/e4-tw16/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "e4-tw4": {
+  "checkpoint": "runs/fleet/e4-tw4/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/baseline": {
+  "checkpoint": "runs/baseline/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001
+  },
+  "parameters": 113092,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    5,
+    10,
+    20
+   ],
+   "hz_range": null,
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 1500,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": null,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/v2-weighted": {
+  "checkpoint": "runs/v2-weighted/weights.pt",
+  "step": 5000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [],
+   "coarse_rounds": 2
+  },
+  "parameters": 113092,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    5,
+    10,
+    20
+   ],
+   "hz_range": null,
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 1500,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": null,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/v4": {
+  "checkpoint": "runs/v4/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": false,
+   "level_factors": [],
+   "coarse_rounds": 2
+  },
+  "parameters": 113092,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    5,
+    10,
+    20
+   ],
+   "hz_range": null,
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/v5": {
+  "checkpoint": "runs/v5/weights.pt",
+  "step": 20000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": false,
+   "level_factors": [],
+   "coarse_rounds": 2
+  },
+  "parameters": 113092,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    5,
+    10,
+    20
+   ],
+   "hz_range": null,
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/v5-ms": {
+  "checkpoint": "runs/v5-ms/weights.pt",
+  "step": 20000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    5,
+    10,
+    20
+   ],
+   "hz_range": null,
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "local/v6-game-lr3e-4": {
+  "checkpoint": "runs/v6-game-lr3e-4/weights.pt",
+  "step": 5000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 15000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6-curriculum": {
+  "checkpoint": "runs/fleet/v6-curriculum/weights.pt",
+  "step": 7500,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 7500,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6-curriculum-a": {
+  "checkpoint": "runs/fleet/v6-curriculum-a/weights.pt",
+  "step": 7500,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 7500,
+   "iteration_budgets": [
+    5,
+    8
+   ],
+   "hz_range": [
+    100.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6-game": {
+  "checkpoint": "runs/fleet/v6-game/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 15000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6-game-cheap": {
+  "checkpoint": "runs/fleet/v6-game-cheap/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 15000,
+   "iteration_budgets": [
+    2,
+    3,
+    5
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6-game-lr1e-5": {
+  "checkpoint": "runs/fleet/v6-game-lr1e-5/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 15000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 1e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6b-game": {
+  "checkpoint": "runs/fleet/v6b-game/weights.pt",
+  "step": 20000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 20000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v6b-game-30hz": {
+  "checkpoint": "runs/fleet/v6b-game-30hz/weights.pt",
+  "step": 20000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 20000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    30.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v7-60hz": {
+  "checkpoint": "runs/fleet/v7-60hz/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v7-60hz-3lvl": {
+  "checkpoint": "runs/fleet/v7-60hz-3lvl/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v7-60hz-w48": {
+  "checkpoint": "runs/fleet/v7-60hz-w48/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 48,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 97252,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v7-scale": {
+  "checkpoint": "runs/fleet/v7-scale/weights.pt",
+  "step": 15000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 15000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    200.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 3e-05,
+   "max_particles": 8000,
+   "seed": 317,
+   "stiffness_scale_start": 1.0,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-16k-3lvl": {
+  "checkpoint": "runs/fleet/v8-16k-3lvl/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0,
+    64.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 476644,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 16000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-30-60hz": {
+  "checkpoint": "runs/fleet/v8-30-60hz/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    30.0,
+    60.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-4k": {
+  "checkpoint": "runs/fleet/v8-4k/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 4000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-budget123": {
+  "checkpoint": "runs/fleet/v8-budget123/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    1,
+    2,
+    3
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-cr2": {
+  "checkpoint": "runs/fleet/v8-cr2/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 2
+  },
+  "parameters": 551236,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-depth2": {
+  "checkpoint": "runs/fleet/v8-depth2/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 2,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 467332,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-flat": {
+  "checkpoint": "runs/fleet/v8-flat/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [],
+   "coarse_rounds": 2
+  },
+  "parameters": 113092,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-h1024": {
+  "checkpoint": "runs/fleet/v8-h1024/weights.pt",
+  "step": 60000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 60000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-lr1e-3": {
+  "checkpoint": "runs/fleet/v8-lr1e-3/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.001,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-lr1e-4": {
+  "checkpoint": "runs/fleet/v8-lr1e-4/weights.pt",
+  "step": 25000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0001,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-lvl8-32": {
+  "checkpoint": "runs/fleet/v8-lvl8-32/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    8.0,
+    32.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-unweighted": {
+  "checkpoint": "runs/fleet/v8-unweighted/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 96,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": false,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 383428,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ },
+ "v8-w32": {
+  "checkpoint": "runs/fleet/v8-w32/weights.pt",
+  "step": 30000,
+  "network": {
+   "width": 32,
+   "depth": 1,
+   "initial_scale": 0.0001,
+   "weighted": true,
+   "level_factors": [
+    4.0,
+    16.0
+   ],
+   "coarse_rounds": 1
+  },
+  "parameters": 43844,
+  "train_config": {
+   "steps": 30000,
+   "iteration_budgets": [
+    3,
+    5,
+    8
+   ],
+   "hz_range": [
+    60.0,
+    120.0
+   ],
+   "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "lr": 0.0003,
+   "max_particles": 2000,
+   "seed": 317,
+   "stiffness_scale_start": 0.01,
+   "viscous_probability": 0.5,
+   "pool_size": 16,
+   "batch_size": 8
+  }
+ }
+}

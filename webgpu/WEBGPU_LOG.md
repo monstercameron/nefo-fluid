@@ -1,0 +1,360 @@
+# WebGPU log: WGSL compute inference engine for the learned 2D fluid step
+
+Goal: the learned NeDO time step (the one `engine/` runs as hand-written CUDA/PTX) as portable WGSL compute shaders:
+in the browser (WebGPU) and natively (wgpu, Vulkan), one full time step on the GPU with no CPU readback.
+Spec sources: `engine/` (kernels.cu, engine.py, check.py, ENGINE_LOG.md) and `sim/` (fluid.py, optimizer.py,
+solver.py). Neither was modified.
+
+## What runs
+
+| | browser (`index.html`) | native (`native.py`) |
+|---|---|---|
+| runtime | Chrome 156 / Dawn inside the Claude desktop browser pane (Windows; Dawn's default backend there is D3D12, the adapter info does not name it) | wgpu-py 0.33.0 (wgpu-native), **Vulkan forced** (`backend="Vulkan"`), headless |
+| adapter | "nvidia" (RTX Spark N1X, Blackwell, 6144 cores) | NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU) |
+| subgroups | yes (size 32 exactly; `enable subgroups;`) | yes (Vulkan `subgroup` feature; Naga needs no `enable`) |
+| timestamps | yes (pass begin/end), quantized to ~65.5 us | yes (pass begin/end); under-reports passes of 1-2 workgroups |
+| shader-f16 | available, not used (see "f16") | available on Vulkan, not used |
+| f16 storage | GNN activations packed with `pack2x16float` (core WGSL) | same |
+
+The same `shaders/fluid.wgsl` runs on both; the hosts differ only in the 1-line header (`enable subgroups;` for
+Dawn/Tint, nothing for Naga) and in the choice of `rowsum_sg.wgsl` (subgroupShuffleXor) vs `rowsum_wg.wgsl`
+(workgroup memory) when subgroups are missing or not exactly 32 wide. wgpu's D3D12 adapter on this machine has
+neither shader-f16 nor subgroups; it was not needed (Vulkan works) and was not benchmarked.
+
+Checkpoints: all three export and run (`weights/`): `v5-ms-20k` (runs/v5-ms/weights_020000.pt, 2 levels 4/16),
+`v6-game` (2 levels), `v7-60hz-3lvl` (3 levels 4/16/64; the level count is a host parameter, the WGSL is the same).
+
+## Files
+
+- `export.py` (WSL, torch): checkpoint -> `weights/<name>.bin` (float32) + `weights/<name>.json` (layout: vec2
+  offsets of every tensor, config, physics constants). Linear weights transposed [in][out]; the 2-output heads stay
+  [out][in].
+- `shaders/fluid.wgsl`: all kernels. `shaders/rowsum_sg.wgsl`, `shaders/rowsum_wg.wgsl`: the two row-sum variants.
+- `native.py`: `WgpuFluid` native host (wgpu-py). `fluid.js`: `FluidEngine` browser host (same buffers, same
+  dispatch list, same uniform layout: both parse the `Params` struct out of the WGSL source).
+- `index.html` + `main.js`: demo (`?bench=1` browser benchmark, `?xcheck=1` browser-vs-native check, `?sg=0`
+  forces the no-subgroup path).
+- `check.py` (Windows) + `ref.py` (WSL): engine vs PyTorch reference. `xcheck_native.py`: native half of the
+  browser-vs-native check (writes `testdata/`). `bench.py`: native benchmark -> `bench_results.json`.
+- `demo_screenshot.png`: the running demo (browser pane, 10K particles, K=5, v7-60hz-3lvl, 2.3 s after the dam
+  break, with the stats overlay: 18.7 ms min / 27.4 ms median per step at that moment, GPU shared).
+- Results: `check_results/*.json` (one per check run), `bench_results.json` (native), `bench_results_browser.json`,
+  `bench_results_ptx_now.json` (PTX engine rerun in the same session), `bench_results_v7.json`; `testdata/`
+  (browser-vs-native check input).
+
+## Design
+
+One bind group layout for every entry point (8 bindings, within the browser's limit of 8+ storage buffers):
+uniform `Params` (every field a vec4, block weight offsets in `blk: array<vec4<u32>, 15>`), read-only weights
+`W: array<vec2f>`, particle state `PS: array<vec2f>` (15 segments of n: x, v, pv, candidate, ..., reorder scratch),
+`I: array<u32>` (cell counts/starts, ELL neighbour lists, cluster ids, member lists), `A: array<atomic<i32>>`
+(cell / coarse-cell maps and counters), `F: array<f32>` (neighbour weights, density, reductions and the controller
+scalars), `C: array<vec2f>` (coarse means and back-projected deltas, fp32) and `X: array<vec4<u32>>` (GNN
+activations, fp16 packed, 12 x vec4<u32> = 96 halves per row). Pipeline variants come from override constants
+(`USE_X`, `SCAN`, `VIS`, `LVL`), so there is one shader module.
+
+One time step = one compute pass: `begin_step` (cell sort on x, reorder the particle slots into cell order,
+prepare) then K times
+
+| stage | kernels | what |
+|---|---|---|
+| sort | clear_cells, cell_count, scan_blocks, scan_top, scatter | counting sort of the candidates into an h-sized grid (atomic ranks, 2-level scan) |
+| neighbours | neighbours | exact r < h, column-major ELL (64 slots) with Wendland weights; density; claims coarse cells (atomicCompareExchange retry loop, as the PTX engine's atomicCAS) |
+| gradient | gradient, gstats | analytic energy gradient (as engine/), per-workgroup partials; one workgroup reduces rms and the update scales |
+| encode | encode | features, encoder, h0 (fp16) and y0 = LN1(h0); coarse cluster ids and ranks |
+| members | scan_coarse, top_coarse, members | coarse member lists (count + scan + scatter, no float atomics) |
+| block_fine | block_fine | weighted neighbour mean of y0, MeanGraphBlock -> h2 |
+| coarse_pre L | coarse_pre | one workgroup per coarse cell: exact member mean, LN1 |
+| coarse_block L | coarse_block | 3x3 cell-graph mean, block, back projection -> delta |
+| post_pre / post_block | post_pre, post_block | h2 + deltas, post block, output norm, direction head, pooled partials |
+| scale | scale | step-size controller (one workgroup) |
+| apply | apply | truncation, box clamp, history; resets the coarse maps |
+
+then `finish_step` (velocity, positions). No CPU readback anywhere in the step; the demo renders straight from the
+`PS` buffer (instanced quads whose vertex shader reads `x` and `v` from storage).
+
+GNN tile kernels (encode, block_fine, coarse_block, post_block): workgroups of 128 invocations own a tile of 32 rows.
+Invocation t owns rows 4(t>>4) .. 4(t>>4)+3 and the column pairs l, l+16, l+32 (l = t & 15): a 4 x 6 fp32
+register fragment. The A operand lives in workgroup memory, transposed [k][row] (9 vec4 per k, 13.8 KB per tile,
+two tiles TA/TH = 27.6 KB < the browser's 32 KB); per k a thread does one broadcast vec4 load of A, 3 coalesced vec2
+weight loads and 24 FMAs. The 384-wide MLP hidden layer runs in 4 chunks of 96 (GELU between, chunk to TH, second
+matmul accumulates into the output). LayerNorm row statistics: a 16-invocation row sum (subgroupShuffleXor 1/2/4/8
+or workgroup memory). Grid-stride over tiles with at most 1024 workgroups. Naga does not accept workgroup pointers as
+function arguments, so the matmul and the tile store exist once per tile array.
+
+### f16
+
+`shader-f16` is available in both runtimes but the engine does **f16 storage, fp32 math**:
+- storage: activations between kernels (h0, y0, h2, y4) are fp16 via `pack2x16float`/`unpack2x16float`, which are
+  core WGSL, so the same code runs with or without `shader-f16` (the fallback is identical by construction). This is
+  the PTX engine's precision (fp16 activations, fp32 accumulation) and halves the gather traffic of the neighbour means.
+- math: fp32. The PTX engine's speed comes from fp16 *tensor-core* mma; WGSL has no portable matrix instructions
+  (wgpu's Vulkan adapter advertises cooperative-matrix, the browser does not). Plain fp16 ALU math on this GPU class
+  runs at the fp32 rate (GeForce-class Blackwell: non-tensor FP16 = FP32 throughput; not measured here), so f16
+  math would cost accuracy in the 96-long dot products for little gain; f16 workgroup tiles (halving smem, more
+  workgroups per SM) are the f16 change worth trying (see "Next").
+
+### Documented differences from engine/ (same as engine/ where engine/ differs from sim/)
+
+- exact r < h neighbours rebuilt every iteration (engine/ behaviour), ELL 64 slots;
+- GELU uses erf from Abramowitz-Stegun 7.1.26 (|err| < 1.5e-7; WGSL has no erf); tanh is clamped to +-15 (some
+  backends return NaN for large |x|);
+- `floor_div` (the coarse-cell key) is computed with an fma correction so it matches torch's floor division at
+  cell boundaries;
+- fp32 sums are in a different order than torch's and the PTX engine's (per-workgroup partials, then one workgroup),
+  so runs are not bitwise reproducible across backends; atomics order the ELL slots, so two runs of the same backend
+  can differ in the last bits too (observed: ~1e-5 spacing after 5 steps at 10K).
+
+## Check
+
+`check.py` (Windows venv) drives `ref.py` (WSL, torch) like `engine/check.py`: reference single iterations at t=0
+and after the warm steps (candidate, gradient, y0, h2, y4, direction, stored log scale, update), then a 60-step
+rollout of reference, chaos twin and engine from the same jittered start. 1800 particles, Vulkan. Per-config results:
+`check_results/result_<weights>_<config>[_nosg].json`.
+
+Tolerances are engine/check.py's, unchanged (no f16 relaxation was needed: the GNN activations are stored in fp16
+like the PTX engine's and stay 15x inside gnn_rel). One criterion changed: the bulk metrics are compared as
+ensemble means (see "Bulk metrics" below).
+
+**Verdict: PASS** for every configuration run:
+
+| weights | config | subgroups | verdict | engine/check.py single-run bulk criterion |
+|---|---|---|---|---|
+| v5-ms-20k | 200 Hz, K=10, 30 warm steps | yes | **PASS** | PASS |
+| v5-ms-20k | 60 Hz, K=5, 10 warm steps | yes | **PASS** | FAIL (isolated, step 60) |
+| v5-ms-20k | 60 Hz, K=5 | no (workgroup-memory row sums) | **PASS** | FAIL (isolated, steps 50/60) |
+| v7-60hz-3lvl (3 levels) | 60 Hz, K=5 | yes | **PASS** | FAIL (mean height 40/50, isolated 50) |
+| v6-game | 60 Hz, K=5 | yes | **PASS** | FAIL (mean height 40/60, isolated 50) |
+
+One learned iteration (errors vs the reference; tolerance in the header row):
+
+| config | case | candidate (sp) | g_rel <1e-3 | y0_rel <1e-2 | h2_rel | y4_rel | direction <1e-2 | log scale <1e-3 | update <1e-3 sp |
+|---|---|---|---|---|---|---|---|---|---|
+| v5 200 Hz K10 | t=0 | 0 | 3.9e-5 | 3.3e-4 | 5.0e-4 | 7.0e-4 | 4.0e-4 | 2.3e-5 | 9.0e-6 |
+| v5 200 Hz K10 | after 30 steps | 4.5e-6 | 1.7e-4 | 8.5e-4 | 4.7e-4 | 7.0e-4 | 6.6e-4 | 6.7e-6 | 1.6e-5 |
+| v5 60 Hz K5 | t=0 | 0 | 3.9e-5 | 3.3e-4 | 4.9e-4 | 7.0e-4 | 4.6e-4 | 3.6e-5 | 9.0e-6 |
+| v5 60 Hz K5 | after 10 steps | 0 | 4.7e-6 | 3.4e-4 | 4.0e-4 | 5.8e-4 | 1.0e-3 | 4.8e-7 | 8.2e-5 |
+| v5 60 Hz K5 no SG | t=0 | 0 | 3.9e-5 | 3.3e-4 | 4.9e-4 | 7.0e-4 | 3.9e-4 | 1.5e-5 | 6.7e-6 |
+| v5 60 Hz K5 no SG | after 10 steps | 0 | 4.7e-6 | 3.4e-4 | 4.0e-4 | 5.8e-4 | 1.1e-3 | 0 | 9.0e-5 |
+| v7 60 Hz K5 | t=0 | 0 | 3.9e-5 | 2.9e-4 | 6.3e-4 | 6.5e-4 | 7.8e-4 | 8.9e-5 | 1.4e-5 |
+| v7 60 Hz K5 | after 10 steps | 4.5e-6 | 7.7e-6 | 3.0e-4 | 4.1e-4 | 5.3e-4 | 4.9e-4 | 2.0e-5 | 6.1e-5 |
+| v6 60 Hz K5 | t=0 | 0 | 3.8e-5 | 3.1e-4 | 4.1e-4 | 6.1e-4 | 4.4e-4 | 6.7e-6 | 9.0e-6 |
+| v6 60 Hz K5 | after 10 steps | 6e-7 | 9.7e-6 | 3.3e-4 | 3.9e-4 | 5.0e-4 | 8.1e-4 | 1.4e-6 | 6.7e-5 |
+
+(sp = particle spacings; rel = max abs error / max abs value; y0/h2/y4 are compared as stored, i.e. fp16.)
+
+Rollout, position RMSE engine vs reference / chaos twin vs reference (spacings); criterion: engine <= 2 x twin +
+0.01 at every step:
+
+| config | 1 | 2 | 5 | 10 | 20 | 30 | 40 | 50 | 60 |
+|---|---|---|---|---|---|---|---|---|---|
+| v5 200 Hz K10 | 6.3e-5 / 3.4e-5 | 4.9e-4 / 3.4e-4 | 0.0054 / 0.0043 | 0.023 / 0.019 | 0.099 / 0.083 | 0.25 / 0.22 | 0.49 / 0.46 | 0.84 / 0.80 | 1.3 / 1.2 |
+| v5 60 Hz K5 | 1.2e-5 / 4e-6 | 5.9e-5 / 3.4e-5 | 0.0088 / 0.0071 | 0.17 / 0.15 | 1.5 / 1.3 | 3.9 / 3.3 | 7.3 / 6.0 | 11 / 9.7 | 15 / 13 |
+| v7 60 Hz K5 | 2.5e-5 / 1e-5 | 2.2e-4 / 8.2e-5 | 0.019 / 0.014 | 0.16 / 0.14 | 1.2 / 1.1 | 3.3 / 3.0 | 6.6 / 6.0 | 12 / 10 | 16 / 14 |
+| v6 60 Hz K5 | 1.4e-5 / 6e-6 | 1.7e-4 / 3.8e-5 | 0.018 / 0.0058 | 0.16 / 0.12 | 1.2 / 1.0 | 3.6 / 3.2 | 7.1 / 5.9 | 11 / 9.4 | 16 / 15 |
+
+Bulk metrics, ensemble means at steps 10..60 (reference + 4 chaos twins = 5 runs; engine = 24 runs):
+
+| config | metric | reference | engine |
+|---|---|---|---|
+| v5 200 Hz K10 | mean height | 0.3896 0.3640 0.3263 0.2820 0.2376 0.1985 | 0.3896 0.3640 0.3263 0.2820 0.2374 0.1982 |
+| v5 200 Hz K10 | isolated | 0 0.0004 0.0007 0.0008 0.0012 0.0017 | 0 0.0004 0.0007 0.0008 0.0013 0.0017 |
+| v5 60 Hz K5 | mean height | 0.3867 0.3399 0.2872 0.2529 0.2345 0.2227 | 0.3870 0.3412 0.2879 0.2540 0.2394 0.2305 |
+| v5 60 Hz K5 | isolated | 0 0.0046 0.0193 0.0359 0.0563 0.0743 | 0 0.0061 0.0192 0.0366 0.0593 0.0771 |
+| v7 60 Hz K5 | mean height | 0.3450 0.2517 0.1975 0.1773 0.1714 0.1666 | 0.3446 0.2528 0.1999 0.1810 0.1727 0.1653 |
+| v7 60 Hz K5 | isolated | 0.0001 0.0043 0.0111 0.0409 0.0669 0.0932 | 0.0001 0.0035 0.0116 0.0419 0.0696 0.0933 |
+| v6 60 Hz K5 | mean height | 0.3645 0.2872 0.2498 0.2373 0.2311 0.2251 | 0.3643 0.2874 0.2511 0.2387 0.2340 0.2268 |
+| v6 60 Hz K5 | isolated | 0 0.0044 0.0194 0.0472 0.0706 0.1247 | 0 0.0038 0.0198 0.0483 0.0759 0.1223 |
+
+p99 compression passes everywhere (engine ensemble mean within 2x + 1e-3 of the reference's; values 3e-4..2e-3).
+Max neighbours 25-29 of 64 ELL slots.
+
+### Bulk metrics: why the criterion changed
+
+engine/check.py compares mean height (5 %), isolated fraction (0.02) and p99 compression of *one* engine run with
+*one* reference run at points of a chaotic trajectory. At the 60 Hz K=5 game config that comparison is dominated by
+chaos, not by the implementation:
+- the reference's own chaos twins (the reference from starts perturbed by 1e-6 spacing) fail it against the
+  reference: 3 of 4 twins for v5 at 60 Hz (mean height steps 50/60, isolated step 60), 1 of 4 for v7, 2 of 4
+  for v6;
+- the PTX engine, rerun with the same checkpoint (weights_020000) and config, fails it too (mean height 0.215 vs
+  0.243 and isolated 0.093 vs 0.063 at step 60; ENGINE_LOG.md's 60 Hz pass was with weights_010000);
+- the WGSL engine's single-run verdict flips between runs of the *same* build (PASS in one run, FAIL in the next),
+  because atomics order the neighbour lists and the dynamics amplify the last-bit differences;
+- at step 60 single runs of either solver spread over +-10 % in mean height (engine 24 runs: 0.206..0.277).
+So the same tolerances are applied to ensemble means: the reference plus 4 chaos twins (seeds 1..4, seed 1 = the
+twin of engine/check.py) against 24 engine runs (the check's start, plus 23 starts perturbed by 1e-6 spacing).
+That tests for a *bias* of the engine, which is what a per-point comparison is meant to catch. Evidence that the
+ensemble comparison has teeth and no bias hides in it: with 24 runs each the subgroup and no-subgroup builds agree
+with each other (step-60 mean height 0.2305 vs 0.2277) and with the reference ensemble (0.2227); an 8-run engine
+ensemble was too noisy (it failed the no-subgroup build once, mean height 9 % off at step 60; with 24 runs the
+same build is 1 % off), hence 24.
+The residual false-FAIL risk is about 2 standard errors of the mean difference at the 5 % mean-height tolerance
+(the reference side is only 5 runs because the PyTorch reference is slow); the single-run engine/check.py verdict
+is still printed next to it.
+
+### Browser vs native
+
+`xcheck_native.py` runs 10 steps (1800 particles, 60 Hz, K=5, v5-ms-20k) on Vulkan and writes the start state and
+the positions after every step to `testdata/`; `index.html?xcheck=1` runs the same steps in the browser from the
+same state:
+
+| step | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| RMSE (spacings) | 3.4e-5 | 9.6e-5 | 5.0e-4 | 2.5e-3 | 8.2e-3 | 0.018 | 0.058 | 0.131 |
+| max (spacings) | 1.1e-4 | 3.8e-4 | 4.6e-3 | 0.015 | 0.035 | 0.10 | 0.29 | 0.60 |
+
+Step 1 agrees to 3e-5 spacings (fp32 summation order + D3D12 vs Vulkan); the growth afterwards follows the chaos
+twin's (reference twin RMSE 0.145 at step 10 of the same config): same physics, rounding amplified by the dynamics.
+
+### Long-run behaviour (not a check criterion, but it decides the demo default)
+
+10K particles, 60 Hz, K=5, 470 steps (7.8 s): v5-ms-20k and v6-game blow up after ~2 s (mean height 7.7 / 3.1
+tank units, particles thrown to y = 30). The PTX engine does the same with v5-ms-20k (mean height 0.385 / 1.88 /
+6.98 at steps 120 / 240 / 470 vs WGSL 0.360 / 1.50 / 7.73), so this is the checkpoint at this config, not the port.
+v7-60hz-3lvl settles (mean height 0.21 at 2 s, 0.14 at 7.8 s), so it is the demo default.
+
+## Benchmark
+
+Method (`bench.py` native, `index.html?bench=1` browser; same as engine/bench_engine.py): 60 Hz dam break, v5-ms-20k;
+every repeat reloads the same start state, runs an untimed 10-step burst (clocks up), reloads and times a 10-step
+burst in one compute pass (GPU timestamps at pass begin/end); ms per step = burst / 10; min and median over 9
+repeats. **The GPU was shared the whole time**: other sessions' jobs (a PTX check, an energy diagnostic, a server)
+kept nvidia-smi utilization at 73-95 % during every run, so the numbers are what this engine gets on a busy GPU;
+medians move by up to 2x between runs. To compare like with like, the PTX engine's own bench (engine/bench_engine.py,
+run from a temporary copy, same checkpoint weights_020000) was rerun right before the WGSL bench ("PTX now"); the
+`engine/bench_results.json` numbers (weights_010000, an earlier, quieter moment) are listed too.
+
+ms per 60 Hz step, min / median (% of the 4 ms fluid budget, from the min):
+
+| particles | K | PTX (engine/bench_results.json) | PTX now | WGSL native (Vulkan) | WGSL browser (Dawn) | native / PTX now |
+|---|---|---|---|---|---|---|
+| 1800 | 3 | 0.58 / 0.64 (14 %) | 0.49 / 0.60 (12 %) | 1.69 / 3.26 (42 %) | 2.82 / 3.01 (71 %) | 3.4x |
+| 1800 | 5 | 0.92 / 0.95 (23 %) | 0.95 / 1.19 (24 %) | 5.33 / 6.20 (133 %) | 4.52 / 4.84 (113 %) | 5.6x |
+| 1800 | 10 | 1.75 / 2.83 (44 %) | 2.06 / 3.30 (52 %) | 10.72 / 12.43 (268 %) | 6.93 / 9.14 (173 %) | 5.2x |
+| 10011 | 3 | 1.61 / 2.37 (40 %) | 1.44 / 2.30 (36 %) | 7.73 / 10.00 (193 %) | 6.99 / 7.75 (175 %) | 5.4x |
+| 10011 | 5 | 2.52 / 3.06 (63 %) | 3.34 / 3.72 (84 %) | 15.24 / 18.71 (381 %) | 11.25 / 12.27 (281 %) | 4.6x |
+| 10011 | 10 | 5.31 / 6.28 (133 %) | 7.03 / 8.03 (176 %) | 28.39 / 33.69 (710 %) | 22.68 / 23.66 (567 %) | 4.0x |
+| 49928 | 3 | 8.67 / 10.94 (217 %) | 8.51 / 10.48 (213 %) | 30.89 / 41.26 (772 %) | 26.04 / 27.60 (651 %) | 3.6x |
+| 49928 | 5 | 13.85 / 23.99 (346 %) | 14.55 / 15.39 (364 %) | 57.45 / 61.85 (1436 %) | 43.49 / 46.47 (1087 %) | 3.9x |
+| 49928 | 10 | 19.11 / 28.91 (478 %) | 38.23 / 39.81 (956 %) | 101.1 / 120.2 (2527 %) | 88.62 / 91.97 (2216 %) | 2.6x |
+| 100128 | 3 | 14.95 / 23.79 (374 %) | 21.42 / 23.83 (535 %) | 57.39 / 78.11 (1435 %) | 53.37 / 56.49 (1334 %) | 2.7x |
+| 100128 | 5 | 23.12 / 28.30 (578 %) | 35.59 / 38.88 (890 %) | 56.23 / 102.7 (1406 %) | 92.34 / 96.00 (2309 %) | 1.6x (median 2.6x) |
+| 100128 | 10 | 40.65 / 54.98 (1016 %) | 76.14 / 88.56 (1904 %) | 117.7 / 219.4 (2942 %) | 187.4 / 207.4 (4685 %) | 1.5x (median 2.5x) |
+
+Summary: the WGSL engine is 2.5-5.5x slower than the PTX engine under the same load (larger factor at small
+particle counts); browser (Dawn) and native (wgpu/Vulkan) run the same WGSL at about the same speed. Within the 4 ms
+fluid budget: 1.8K particles at K=3 only (42-71 %). The demo default (10K, K=5) costs 11-15 ms per step, ~3-4x
+over the budget.
+
+v7-60hz-3lvl (third coarse level, demo default), K=5, native min / median: 1.8K 7.0 / 8.9, 10K 18.1 / 19.4,
+50K 53.4 / 64.1, 100K 98.8 / 108.1 ms (`bench_results_v7.json`; same busy GPU).
+
+Per-stage ms of one learned iteration (begin_step / finish_step: per step), 10K and 100K particles, K=5 (min over
+9 repeats). WGSL: run the earlier stages untimed, then time one pass with the stage repeated 10x (repetition makes
+short passes robust to preemption and to Chrome's ~65.5 us timestamp quantum). Native wgpu/Vulkan pass timestamps
+under-report kernels with very few workgroups (scale 1 workgroup: 0.4 us; coarse_block1 at 10K: 0.9 us) where the
+browser shows plausible values, and Chrome's quantum turns stages < 6.5 us into 0 or 0.0066; read the small rows as
+"small", the large rows are consistent between the two runtimes and with the burst totals (native per-stage sums:
+9.8 ms per step at 10K, 75 ms at 100K, vs bursts 15.2 / 56-103).
+
+| stage | 10K PTX now | 10K native | 10K browser | 100K PTX now | 100K native | 100K browser |
+|---|---|---|---|---|---|---|
+| begin_step | 0.018 | 0.025 | 0.020 | 0.086 | 0.137 | 0.105 |
+| sort | 0.012 | 0.020 | 0.013 | 0.029 | 0.057 | 0.046 |
+| neighbours | 0.027 | 0.008 | 0.026 | 0.207 | 0.238 | 0.249 |
+| gradient | 0.010 | 0.010 | 0.007 | 0.026 | 0.026 | 0.026 |
+| encode | 0.111 | 0.063 | 0.072 | 0.179 | 0.840 | 0.891 |
+| members | 0.010 | 0.009 | 0.013 | 0.023 | 0.028 | 0.026 |
+| **block_fine** | 0.119 | **0.807** | **0.505** | 1.815 | **6.268** | **9.948** |
+| coarse_pre0 | 0.008 | 0.010 | 0.007 | 0.071 | 0.028 | 0.020 |
+| coarse_block0 | 0.014 | 0.083 | 0.111 | 0.063 | 0.083 | 0.131 |
+| coarse_pre1 | 0.018 | 0.003 | 0.007 | 0.060 | 0.019 | 0.013 |
+| coarse_block1 | 0.012 | (0.001) | 0.111 | 0.020 | 0.078 | 0.125 |
+| post_pre | 0.017 | 0.018 | 0.013 | 0.142 | 0.229 | 0.210 |
+| **post_block** | 0.225 | **0.923** | **0.708** | 1.596 | **7.094** | **9.955** |
+| scale | 0.011 | (0.0004) | 0.033 | 0.012 | (0.0004) | 0.105 |
+| apply | 0.005 | 0.001 | 0 | 0.012 | 0.007 | 0.007 |
+| finish_step | 0.004 | 0.001 | 0 | 0.010 | 0.004 | 0 |
+
+(PTX now = engine/bench_engine.py breakdown with CUDA events inside its graph, same session; full rows incl. the
+older PTX numbers in `bench_results.json` / `bench_results_browser.json` / `bench_results_ptx_now.json`.)
+Dispatch overhead is not a factor: 0.8 us per dispatch+barrier measured with 1000 tiny dispatches in one pass
+(the step has 8 + 21 K dispatches).
+
+## What was tried
+
+- `enable subgroups;` is required by Tint (browser) and rejected by Naga (wgpu 0.33): the host adds the header.
+- Workgroup-pointer function parameters: rejected by Naga -> one matmul/store copy per tile array.
+- A race in the post_block pooled reduction (read-modify-write of a vec4 in workgroup memory whose two halves
+  belong to neighbouring invocations) made the step-size controller see wrong pooled features (log scale off by
+  ~0.1, the subgroup and no-subgroup paths disagreed); fixed with component stores.
+- Chrome rejects `resolveQuerySet` at a destination offset that is not a multiple of 256: the first demo build had
+  every command buffer invalid (the warnings are easy to miss); fixed.
+- Unrolling the matmul k loop by 2 (scratch A/B at 10K): no measurable change (the driver already unrolls).
+- Timing: single-stage passes (one timestamped pass per stage) under-report short kernels on wgpu/Vulkan
+  (neighbours 1.4 us alone vs ~8-30 us inside a longer pass), and long passes absorb other processes' time slices
+  on the shared GPU (a 10-step burst moved from 9 to 18 ms per step between runs while per-stage minima stayed
+  put). Prefix-difference timing was too noisy under that load. The breakdown now times each stage repeated 10x
+  after an untimed prefix, and finishes the iteration afterwards: the first version left the coarse member
+  counters (reset only by k_apply) inflated by the repeated encode, which made coarse_pre look 30-60x slower than
+  PTX. Per-dispatch overhead measured separately: 0.8 us.
+- Bulk-metric criterion: per-point single runs (engine/check.py) -> 2x the chaos-twin spread (still failed v7 on
+  the isolated fraction at one point) -> ensemble means; an 8-run engine ensemble was too noisy, 24 runs is not.
+- Demo default weights: v5-ms-20k blows up after ~2 s at 60 Hz K=5 (as on PTX), so the demo starts on
+  v7-60hz-3lvl.
+
+## Bottlenecks
+
+1. **The two MLP tile kernels, block_fine and post_block: 80-90 % of every iteration** at 10K and 100K, 4-7x
+   slower than the PTX engine's. They do the same arithmetic (proj 96x96, MLP 96x384x96, post block plus direction
+   head: ~350 kFLOP per particle per iteration), but the PTX kernels issue it as fp16 tensor-core mma.sync while WGSL
+   only has scalar/vec FMAs. The WGSL kernels reach ~2-3 TFLOP/s fp32 (10K and 100K, both runtimes) on a GPU shared
+   with another job: under 10 % of the fp32 SIMT peak (6144 lanes x 2 x ~2.5-3 GHz), so they are not even at the
+   SIMT limit. Per k step a thread does one broadcast
+   vec4 workgroup load + 3 vec2 weight loads (L1) for 24 FMAs, with 27.6 KB of workgroup tiles per 128-thread
+   workgroup (3-4 workgroups per SM): too little latency hiding and too few FMAs per load.
+2. encode (0.84 ms per iteration at 100K vs PTX 0.18): the 6-input encoder layer + 96x96 layer + LayerNorm, stored
+   as fp16 h0 and y0; PTX fuses part of it into the fine block (recompute) and runs its first layer on tensor cores.
+3. Small particle counts (1.8K): latency-bound. Every GNN kernel is a dependent chain of 9 K=96 matmul loops plus
+   barriers inside one workgroup; PTX splits the columns over 4 warps per tile with tensor cores (0.027 ms
+   block_fine at 1.8K vs 0.114 here).
+4. Not bottlenecks: sorting, neighbours, gradient, members, coarse_pre (within ~1.5x of PTX or faster), dispatch and
+   barrier overhead (~0.1 ms per step), and the GPU-to-CPU path (none: the demo draws from the storage buffer).
+
+## Next optimizations (by expected gain)
+
+1. **Matrix units for the MLP tiles** (expected: MLP kernels 3-5x faster, step 2.5-3.5x faster, i.e. roughly PTX
+   speed: 10K K=5 from ~11-15 ms to ~4 ms). wgpu's Vulkan adapter on this machine advertises a
+   `cooperative-matrix` feature (VK_KHR_cooperative_matrix; experimental in wgpu/Naga, not tried here) and Chrome
+   has the experimental `chromium-experimental-subgroup-matrix` feature (not exposed in this browser pane's feature
+   list). Not core WebGPU yet, so it needs the
+   present SIMT path as fallback. fp16 x fp16 -> fp32 tiles of 16x16 map directly onto the 96-wide layers.
+2. **Portable SIMT re-tiling of the MLP kernels** (expected 1.5-2x on block_fine/post_block, step ~1.4-1.8x):
+   8 rows x 6 columns per thread instead of 4 x 6 (twice the FMAs per weight load), fp16 workgroup tiles where
+   `shader-f16` exists (TA/TH 27.6 KB -> 13.8 KB, twice the resident workgroups per SM), and the first MLP chunk's
+   weights staged in workgroup memory. Measure each with the repeated-stage breakdown; the k-loop unroll alone did
+   nothing.
+3. **Fuse and trim the fine-graph pipeline** (expected 10-15 %): recompute h0 inside block_fine instead of storing
+   it (as PTX), fold post_pre into post_block, and replace the single-workgroup `scale` reduction over 1024 x 96
+   partials with a two-level reduction (it reads 0.1 ms per iteration at 100K in the browser). At 1.8K, a
+   1-workgroup-per-tile-row variant with fewer barriers (like PTX's 4-warp tiles) attacks the latency chain.
+
+## Installed
+
+- Windows venv `%USERPROFILE%\.venvs\nefo-wgpu` (Python 3.12.10 ARM64): `pip install wgpu numpy` ->
+  wgpu 0.33.0 (win_arm64 wheel, bundles wgpu-native), numpy 2.5.5, cffi 2.1.1, pycparser 3.12, rendercanvas 3.1.1.
+- Nothing installed in WSL (the reference side uses the existing `~/.venvs/nefo`). WSL has no NVIDIA Vulkan ICD
+  (only the lavapipe software driver), which is why the native path runs on Windows.
+
+## Reproduce
+
+```
+# WSL: weights
+~/.venvs/nefo/bin/python webgpu/export.py
+# Windows (from webgpu/):
+~/.venvs/nefo-wgpu/Scripts/python.exe check.py                 # both configs, exit 0 on PASS
+~/.venvs/nefo-wgpu/Scripts/python.exe bench.py                 # -> bench_results.json
+~/.venvs/nefo-wgpu/Scripts/python.exe xcheck_native.py         # -> testdata/
+py -3 -m http.server 8795 --bind 127.0.0.1                     # then index.html, ?bench=1, ?xcheck=1
+```

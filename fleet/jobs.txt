@@ -1,0 +1,9 @@
+# box|name|command (run in ~/nefo/sim on the box). Two jobs per box. Multiscale = --weighted --levels 4,16 --coarse-rounds 1.
+1|v6-game|python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v5-ms-10k-init.pt --hz 60,200 --budgets 3,5,8 --lr 3e-5 --steps 15000 --output ../runs/v6-game
+1|v6-game-cheap|python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v5-ms-10k-init.pt --hz 60,200 --budgets 2,3,5 --lr 3e-5 --steps 15000 --output ../runs/v6-game-cheap
+2|v6-curriculum|python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v5-ms-10k-init.pt --hz 100,200 --budgets 5,8 --lr 3e-5 --steps 7500 --output ../runs/v6-curriculum-a && python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v6-curriculum-a/weights.pt --hz 60,120 --budgets 3,5,8 --lr 3e-5 --steps 7500 --output ../runs/v6-curriculum
+2|v6-game-lr1e-5|python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v5-ms-10k-init.pt --hz 60,200 --budgets 3,5,8 --lr 1e-5 --steps 15000 --output ../runs/v6-game-lr1e-5
+3|v7-60hz|python train.py --weighted --levels 4,16 --coarse-rounds 1 --hz 60,120 --budgets 3,5,8 --steps 30000 --output ../runs/v7-60hz
+3|v7-60hz-w48|python train.py --width 48 --weighted --levels 4,16 --coarse-rounds 1 --hz 60,120 --budgets 3,5,8 --steps 30000 --output ../runs/v7-60hz-w48
+4|v7-scale|python train.py --weighted --levels 4,16 --coarse-rounds 1 --init ../runs/v5-ms-10k-init.pt --hz 60,200 --budgets 3,5,8 --lr 3e-5 --max-particles 8000 --steps 15000 --output ../runs/v7-scale
+4|v7-60hz-3lvl|python train.py --weighted --levels 4,16,64 --coarse-rounds 1 --hz 60,120 --budgets 3,5,8 --max-particles 8000 --steps 30000 --output ../runs/v7-60hz-3lvl

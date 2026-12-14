@@ -1,0 +1,32 @@
+{
+ "results/raw/engine__bench_results.json": {
+  "copied_from": "engine/bench_results.json",
+  "note": "PTX engine, 2-level checkpoint runs/v5-ms/weights_010000.pt, 60 Hz (multi-level engine)",
+  "source_mtime": "2026-12-13 23:19 EST"
+ },
+ "results/raw/engine__bench_results_3lvl.json": {
+  "copied_from": "engine/bench_results_3lvl.json",
+  "note": "PTX engine, 3-level checkpoint runs/fleet/v7-60hz-3lvl/weights.pt, 60 Hz",
+  "source_mtime": "2026-12-13 23:16 EST"
+ },
+ "results/raw/webgpu__bench_results.json": {
+  "copied_from": "webgpu/bench_results.json",
+  "note": "WGSL engine, native wgpu/Vulkan, v5-ms-20k, 60 Hz, shared GPU",
+  "source_mtime": "2026-12-13 21:46 EST"
+ },
+ "results/raw/webgpu__bench_results_browser.json": {
+  "copied_from": "webgpu/bench_results_browser.json",
+  "note": "WGSL engine, Chrome/Dawn, v5-ms-20k, 60 Hz, shared GPU",
+  "source_mtime": "2026-12-13 21:49 EST"
+ },
+ "results/raw/webgpu__bench_results_ptx_now.json": {
+  "copied_from": "webgpu/bench_results_ptx_now.json",
+  "note": "PTX engine (2-level, weights_020000) rerun in the WGSL session, shared GPU",
+  "source_mtime": "2026-12-13 21:49 EST"
+ },
+ "results/raw/webgpu__bench_results_v7.json": {
+  "copied_from": "webgpu/bench_results_v7.json",
+  "note": "WGSL engine, native, 3-level v7-60hz-3lvl, 60 Hz, shared GPU",
+  "source_mtime": "2026-12-13 21:49 EST"
+ }
+}

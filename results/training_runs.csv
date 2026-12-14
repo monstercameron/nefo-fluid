@@ -1,0 +1,50 @@
+run,batch,train_walls,description,finished,last_step,planned_steps,seconds,steps_per_s,mean_rel_decrease_last5,fraction_improved_last5,resets,width,depth,weighted,levels,coarse_rounds,parameters,budgets,hz_range,max_horizon,lr,max_particles,seed,fine_tune,terminal_weight,source
+c3-120hz-b234,3,physical,,1,30000,30000,1902.1,15.8,0.5805,0.9972,0,96,1,True,4 16 64,1,476644,2 3 4,120-120,512,0.0003,8000,317,0,1,runs/fleet/c3-120hz-b234/train.jsonl
+c3-2lvl,3,physical,,1,30000,30000,931.2,32.2,0.407,0.9896,1,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/c3-2lvl/train.jsonl
+c3-2lvl-ft200,3,physical,,1,30000,30000,953.4,31.5,0.3011,0.9933,2,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,8000,317,1,1,runs/fleet/c3-2lvl-ft200/train.jsonl
+c3-60hz-b35,3,physical,,1,30000,30000,1815.2,16.5,0.4901,0.9883,13,96,1,True,4 16 64,1,476644,3 5,60-60,512,0.0003,8000,317,0,1,runs/fleet/c3-60hz-b35/train.jsonl
+c3-base,3,physical,,0,15400,30000,1146.8,13.4,0.362,0.9869,3,96,1,True,4 16 64,1,476644,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/c3-base/train.jsonl
+c3-base-s1,3,physical,,1,30000,30000,1806.6,16.6,0.4261,0.9912,1,96,1,True,4 16 64,1,476644,3 5 8,60-120,512,0.0003,8000,1,0,1,runs/fleet/c3-base-s1/train.jsonl
+c3-base-s2,3,physical,,1,30000,30000,1781.5,16.8,0.4244,0.9948,0,96,1,True,4 16 64,1,476644,3 5 8,60-120,512,0.0003,8000,2,0,1,runs/fleet/c3-base-s2/train.jsonl
+c3-w48,3,physical,,1,30000,30000,2077.8,14.4,0.2928,0.9883,2,48,1,True,4 16 64,1,120820,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/c3-w48/train.jsonl
+c3-w48-cr2,3,physical,,1,30000,30000,1103.8,27.2,0.4044,0.9905,1,48,1,True,4 16 64,2,184468,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/c3-w48-cr2/train.jsonl
+c3-w64,3,physical,,1,30000,30000,1149.5,26.1,0.2989,0.9928,2,64,1,True,4 16 64,1,213316,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/c3-w64/train.jsonl
+e4-60-tw8,4,physical,,1,30000,30000,1618.3,18.5,0.5157,0.9887,18,96,1,True,4 16,1,383428,3 5,60-60,512,0.0003,8000,317,0,8,runs/fleet/e4-60-tw8/train.jsonl
+e4-b3,4,physical,,1,30000,30000,1067.1,28.1,0.5753,0.9953,3,96,1,True,4 16,1,383428,3,60-120,512,0.0003,8000,317,0,1,runs/fleet/e4-b3/train.jsonl
+e4-b35-tw8,4,physical,,1,30000,30000,1563.2,19.2,0.5052,0.9899,1,96,1,True,4 16,1,383428,3 5,60-120,512,0.0003,8000,317,0,8,runs/fleet/e4-b35-tw8/train.jsonl
+e4-long,4,physical,,1,30000,30000,1545.4,19.4,0.5068,0.9943,1,96,1,True,4 16,1,383428,3 5 8,60-120,2048,0.0003,8000,317,0,1,runs/fleet/e4-long/train.jsonl
+e4-long-tw8,4,physical,,1,30000,30000,1576.8,19.0,0.515,0.9941,1,96,1,True,4 16,1,383428,3 5 8,60-120,2048,0.0003,8000,317,0,8,runs/fleet/e4-long-tw8/train.jsonl
+e4-tw16,4,physical,,1,30000,30000,986.5,30.4,0.3701,0.9841,5,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,8000,317,0,16,runs/fleet/e4-tw16/train.jsonl
+e4-tw4,4,physical,,1,30000,30000,1782.3,16.8,0.3993,0.9906,4,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,8000,317,0,4,runs/fleet/e4-tw4/train.jsonl
+local/baseline,local,fixed,"v1 straight NeDO port (mean aggregation, width 96, depth 1)",,17000,30000,1299.7,13.1,0.1664,0.9615,0,96,1,,,,113092,5 10 20,,512,0.0003,1500,317,0,1,runs/baseline/train.jsonl
+local/v2-weighted,local,fixed,v2 kernel-weighted aggregation (stopped: padded-graph bug),,5800,30000,678.3,8.6,0.1066,0.9529,0,96,1,True,,,113092,5 10 20,,512,0.0003,1500,317,0,1,runs/v2-weighted/train.jsonl
+local/v3-multiscale,local,fixed,"v3 weighted + levels 4,16 (stopped: padded-graph bug)",,2800,,662.4,4.2,0.1636,0.9846,0,,,,,,,,,,,,,,1,runs/v3-multiscale/train.jsonl
+local/v4,local,fixed,"v4 Wendland C2, wall fill, viscosity, smooth truncation",,15800,30000,1463.7,10.8,0.245,0.9811,0,96,1,False,,,113092,5 10 20,,512,0.0003,2000,317,0,1,runs/v4/train.jsonl
+local/v5,local,fixed,"v5 lattice-calibrated wall fill, baseline shape",,23200,30000,4765.6,4.9,0.1667,0.9842,0,96,1,False,,,113092,5 10 20,,512,0.0003,2000,317,0,1,runs/v5/train.jsonl
+local/v5-ms,local,fixed,"v5 multiscale: weighted, levels 4,16, 1 coarse round",,22400,30000,8230.8,2.7,0.1596,0.989,0,96,1,True,4 16,1,383428,5 10 20,,512,0.0003,2000,317,0,1,runs/v5-ms/train.jsonl
+local/v6-game,local,soft,"fine-tune of v5-ms@10k at 60-200 Hz, LR 3e-5 (stopped early)",,2400,,1541.9,1.6,0.3132,0.9789,0,,,,,,,,,,,,,,1,runs/v6-game/train.jsonl
+local/v6-game-lr3e-4,local,soft,"fine-tune of v5-ms@10k at 60-200 Hz, LR 3e-4 (stopped ~6k)",,6000,15000,1839.9,3.3,0.3224,0.9839,0,96,1,True,4 16,1,383428,3 5 8,60-200,512,0.0003,2000,317,1,1,runs/v6-game-lr3e-4/train.jsonl
+v6-curriculum,1,soft,,1,7400,7500,476.0,15.5,0.3161,0.9908,0,96,1,True,4 16,1,383428,3 5 8,60-120,512,3e-05,2000,317,1,1,runs/fleet/v6-curriculum/train.jsonl
+v6-curriculum-a,1,soft,,0,7400,7500,503.2,14.7,0.2912,0.9911,0,96,1,True,4 16,1,383428,5 8,100-200,512,3e-05,2000,317,1,1,runs/fleet/v6-curriculum-a/train.jsonl
+v6-game,1,soft,,1,15000,15000,276.6,54.2,0.337,0.9944,0,96,1,True,4 16,1,383428,3 5 8,60-200,512,3e-05,2000,317,1,1,runs/fleet/v6-game/train.jsonl
+v6-game-cheap,1,soft,,1,15000,15000,287.1,52.2,0.5289,0.9929,5,96,1,True,4 16,1,383428,2 3 5,60-200,512,3e-05,2000,317,1,1,runs/fleet/v6-game-cheap/train.jsonl
+v6-game-lr1e-5,1,soft,,1,15000,15000,960.2,15.6,0.339,0.9944,0,96,1,True,4 16,1,383428,3 5 8,60-200,512,1e-05,2000,317,1,1,runs/fleet/v6-game-lr1e-5/train.jsonl
+v6b-game,2,soft,,1,20000,20000,625.9,32.0,0.3635,0.9922,0,96,1,True,4 16,1,383428,3 5 8,60-200,512,3e-05,2000,317,1,1,runs/fleet/v6b-game/train.jsonl
+v6b-game-30hz,2,soft,,1,20000,20000,627.3,31.9,0.4325,0.9922,18,96,1,True,4 16,1,383428,3 5 8,30-120,512,3e-05,2000,317,1,1,runs/fleet/v6b-game-30hz/train.jsonl
+v7-60hz,1,soft,,1,30000,30000,1529.9,19.6,0.4013,0.9934,4,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v7-60hz/train.jsonl
+v7-60hz-3lvl,1,soft,,1,30000,30000,640.5,46.8,0.3955,0.9944,1,96,1,True,4 16 64,1,476644,3 5 8,60-120,512,0.0003,8000,317,0,1,runs/fleet/v7-60hz-3lvl/train.jsonl
+v7-60hz-w48,1,soft,,1,30000,30000,1558.5,19.2,0.3536,0.9951,3,48,1,True,4 16,1,97252,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v7-60hz-w48/train.jsonl
+v7-scale,1,soft,,1,15000,15000,282.6,53.1,0.34,0.9941,0,96,1,True,4 16,1,383428,3 5 8,60-200,512,3e-05,8000,317,1,1,runs/fleet/v7-scale/train.jsonl
+v8-16k-3lvl,2,soft,,1,30000,30000,1159.3,25.9,0.3951,0.9942,1,96,1,True,4 16 64,1,476644,3 5 8,60-120,512,0.0003,16000,317,0,1,runs/fleet/v8-16k-3lvl/train.jsonl
+v8-30-60hz,2,soft,,1,30000,30000,1527.7,19.6,0.3763,0.9953,37,96,1,True,4 16,1,383428,3 5 8,30-60,512,0.0003,2000,317,0,1,runs/fleet/v8-30-60hz/train.jsonl
+v8-4k,2,soft,,1,30000,30000,1785.8,16.8,0.3927,0.9938,1,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0003,4000,317,0,1,runs/fleet/v8-4k/train.jsonl
+v8-budget123,2,soft,,1,30000,30000,1764.3,17.0,0.6513,0.9974,111,96,1,True,4 16,1,383428,1 2 3,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-budget123/train.jsonl
+v8-cr2,2,soft,,1,30000,30000,998.0,30.1,0.3905,0.9949,1,96,1,True,4 16,2,551236,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-cr2/train.jsonl
+v8-depth2,2,soft,,1,30000,30000,2214.4,13.5,0.3528,0.997,3,96,2,True,4 16,1,467332,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-depth2/train.jsonl
+v8-flat,2,soft,,1,30000,30000,1553.5,19.3,0.2778,0.9715,6,96,1,True,,,113092,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-flat/train.jsonl
+v8-h1024,2,soft,,1,60000,60000,1916.2,31.3,0.519,0.9981,2,96,1,True,4 16,1,383428,3 5 8,60-120,1024,0.0003,2000,317,0,1,runs/fleet/v8-h1024/train.jsonl
+v8-lr1e-3,2,soft,,1,30000,30000,935.3,32.1,0.3832,0.9941,1,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.001,2000,317,0,1,runs/fleet/v8-lr1e-3/train.jsonl
+v8-lr1e-4,2,soft,,0,25000,30000,1585.7,15.8,0.3314,0.9926,2,96,1,True,4 16,1,383428,3 5 8,60-120,512,0.0001,2000,317,0,1,runs/fleet/v8-lr1e-4/train.jsonl
+v8-lvl8-32,2,soft,,1,30000,30000,968.5,31.0,0.3945,0.994,1,96,1,True,8 32,1,383428,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-lvl8-32/train.jsonl
+v8-unweighted,2,soft,,1,30000,30000,1933.8,15.5,0.3933,0.9932,1,96,1,False,4 16,1,383428,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-unweighted/train.jsonl
+v8-w32,2,soft,,1,30000,30000,1933.9,15.5,0.2789,0.996,2,32,1,True,4 16,1,43844,3 5 8,60-120,512,0.0003,2000,317,0,1,runs/fleet/v8-w32/train.jsonl

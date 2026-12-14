@@ -1,0 +1,460 @@
+{
+ "name": "c3-2lvl",
+ "source": "runs/fleet/c3-2lvl/weights.pt",
+ "step": 30000,
+ "config": {
+  "width": 96,
+  "depth": 1,
+  "initial_scale": 0.0001,
+  "weighted": true,
+  "level_factors": [
+   4.0,
+   16.0
+  ],
+  "coarse_rounds": 1
+ },
+ "floats": 383428,
+ "tensors": {
+  "e1": {
+   "offset": 0,
+   "shape": [
+    6,
+    96
+   ],
+   "layout": "T"
+  },
+  "e1b": {
+   "offset": 288,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "e2": {
+   "offset": 336,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "e2b": {
+   "offset": 4944,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "onw": {
+   "offset": 4992,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "onb": {
+   "offset": 5040,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "d1": {
+   "offset": 5088,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "d1b": {
+   "offset": 9696,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "d2": {
+   "offset": 9744,
+   "shape": [
+    2,
+    96
+   ],
+   "layout": "rows"
+  },
+  "d2b": {
+   "offset": 9840,
+   "shape": [
+    2
+   ],
+   "layout": "vec"
+  },
+  "s1": {
+   "offset": 9841,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "s1b": {
+   "offset": 14449,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "s2": {
+   "offset": 14497,
+   "shape": [
+    2,
+    96
+   ],
+   "layout": "rows"
+  },
+  "s2b": {
+   "offset": 14593,
+   "shape": [
+    2
+   ],
+   "layout": "vec"
+  },
+  "blk0_n1g": {
+   "offset": 14594,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk0_n1b": {
+   "offset": 14642,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk0_n2g": {
+   "offset": 14690,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk0_n2b": {
+   "offset": 14738,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk0_Wp": {
+   "offset": 14786,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk0_pb": {
+   "offset": 19394,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk0_W1": {
+   "offset": 19442,
+   "shape": [
+    96,
+    384
+   ],
+   "layout": "T"
+  },
+  "blk0_b1": {
+   "offset": 37874,
+   "shape": [
+    384
+   ],
+   "layout": "vec"
+  },
+  "blk0_W2": {
+   "offset": 38066,
+   "shape": [
+    384,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk0_b2": {
+   "offset": 56498,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_n1g": {
+   "offset": 56546,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_n1b": {
+   "offset": 56594,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_n2g": {
+   "offset": 56642,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_n2b": {
+   "offset": 56690,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_Wp": {
+   "offset": 56738,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk1_pb": {
+   "offset": 61346,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk1_W1": {
+   "offset": 61394,
+   "shape": [
+    96,
+    384
+   ],
+   "layout": "T"
+  },
+  "blk1_b1": {
+   "offset": 79826,
+   "shape": [
+    384
+   ],
+   "layout": "vec"
+  },
+  "blk1_W2": {
+   "offset": 80018,
+   "shape": [
+    384,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk1_b2": {
+   "offset": 98450,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_n1g": {
+   "offset": 98498,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_n1b": {
+   "offset": 98546,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_n2g": {
+   "offset": 98594,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_n2b": {
+   "offset": 98642,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_Wp": {
+   "offset": 98690,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk2_pb": {
+   "offset": 103298,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk2_W1": {
+   "offset": 103346,
+   "shape": [
+    96,
+    384
+   ],
+   "layout": "T"
+  },
+  "blk2_b1": {
+   "offset": 121778,
+   "shape": [
+    384
+   ],
+   "layout": "vec"
+  },
+  "blk2_W2": {
+   "offset": 121970,
+   "shape": [
+    384,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk2_b2": {
+   "offset": 140402,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_n1g": {
+   "offset": 140450,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_n1b": {
+   "offset": 140498,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_n2g": {
+   "offset": 140546,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_n2b": {
+   "offset": 140594,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_Wp": {
+   "offset": 140642,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk4_pb": {
+   "offset": 145250,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "blk4_W1": {
+   "offset": 145298,
+   "shape": [
+    96,
+    384
+   ],
+   "layout": "T"
+  },
+  "blk4_b1": {
+   "offset": 163730,
+   "shape": [
+    384
+   ],
+   "layout": "vec"
+  },
+  "blk4_W2": {
+   "offset": 163922,
+   "shape": [
+    384,
+    96
+   ],
+   "layout": "T"
+  },
+  "blk4_b2": {
+   "offset": 182354,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "lev0_back": {
+   "offset": 182402,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "lev0_backb": {
+   "offset": 187010,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  },
+  "lev1_back": {
+   "offset": 187058,
+   "shape": [
+    96,
+    96
+   ],
+   "layout": "T"
+  },
+  "lev1_backb": {
+   "offset": 191666,
+   "shape": [
+    96
+   ],
+   "layout": "vec"
+  }
+ },
+ "physics": {
+  "wall_fill": [
+   0.008884409426786843,
+   -0.2763854905601634,
+   2.92397948204203,
+   -14.100404969046,
+   33.40704954635435,
+   -38.52987592251899,
+   22.530915388542834,
+   -5.470012466055275
+  ],
+  "kernel_radius": 2.6,
+  "max_move": 0.5,
+  "gravity": 9.81
+ }
+}

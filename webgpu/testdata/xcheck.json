@@ -1,0 +1,33 @@
+{
+ "weights": "v5-ms-20k",
+ "scene": {
+  "tank_width": 1.6,
+  "blocks": [
+   [
+    0.0,
+    0.0,
+    0.4,
+    0.8,
+    0.0,
+    0.0
+   ]
+  ],
+  "spacing": 0.013333333333333334,
+  "dt": 0.016666666666666666,
+  "stiffness_ratio": 33333.333333333336,
+  "wall_ratio": 11111.111111111113,
+  "viscosity": 0.0,
+  "jitter": 0.05
+ },
+ "iterations": 5,
+ "steps": 10,
+ "particles": 1800,
+ "native": {
+  "backend": "Vulkan",
+  "adapter": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+  "subgroups": true,
+  "timestamps": true,
+  "f16_storage": "pack2x16float (core WGSL)",
+  "shader_f16_math": false
+ }
+}

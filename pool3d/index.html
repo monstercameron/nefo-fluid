@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nefo-fluid pool 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+<style>
+  /* Studio bench (as viewer3d): light cool-grey scene, ink type, deep-blue water, signal orange only for spray and
+     warnings. */
+  :root { --studio: #dde2e6; --paper: #f5f6f4; --ink: #1e2a33; --dim: #5d6b76; --line: #c3cbd1;
+    --water: #1550b0; --signal: #d9480f; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--studio); color: var(--ink);
+    font: 13px/1.45 Archivo, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  canvas { display: block; touch-action: none; }
+  .panel { position: absolute; top: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px;
+    padding: 14px 16px; box-shadow: 0 1px 0 rgba(30, 42, 51, 0.06); }
+  #hud { left: 16px; width: 272px; }
+  #controls { right: 16px; width: 300px; max-height: calc(100% - 32px); overflow-y: auto; }
+  h1 { margin: 0 0 2px; font-size: 19px; line-height: 1.2; font-weight: 650; font-stretch: 80%; letter-spacing: -0.01em; }
+  .sub { margin: 0 0 10px; color: var(--dim); }
+  h2 { margin: 14px 0 6px; font-size: 14px; font-weight: 650; font-stretch: 85%; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+  .row span:first-child { color: var(--dim); }
+  .row span:last-child { text-align: right; }
+  .sep { border-top: 1px solid var(--line); margin: 10px 0; }
+  .note { color: var(--signal); font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+  .warn { color: var(--signal); font-weight: 600; }
+  .state-connected { color: var(--ink); } .state-connecting, .state-disconnected { color: var(--signal); }
+  .legend { margin: 10px 0 0; padding: 0; list-style: none; color: var(--dim); font-size: 12px; }
+  .legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .swatch { width: 18px; height: 10px; border-radius: 2px; flex: none; }
+  .swatch.water { background: var(--water); } .swatch.spray { background: var(--signal); border-radius: 5px; width: 10px; margin: 0 4px; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; color: var(--dim); }
+  label output { color: var(--ink); min-width: 34px; text-align: right; }
+  input[type=range] { width: 118px; accent-color: var(--water); }
+  select { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 3px 4px;
+    font: inherit; max-width: 170px; }
+  select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--water); outline-offset: 1px; }
+  .buttons { display: flex; gap: 6px; margin: 6px 0 8px; }
+  button { flex: 1; background: #fff; color: var(--ink); border: 1px solid #9aa6af; border-radius: 3px; padding: 6px 0;
+    font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #eef1f3; }
+  .kinds button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .check { justify-content: flex-start; color: var(--ink); }
+  .tip { color: var(--dim); font-size: 12px; margin-top: 10px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud" class="panel">
+  <h1>Pool, 3D from 2D slices</h1>
+  <p class="sub">Click the water to drop things in. The pool is a stack of learned 2D fluids.</p>
+  <div class="row"><span>connection</span><span id="conn" class="state-connecting">connecting</span></div>
+  <div class="row"><span>renderer</span><span id="backend">-</span></div>
+  <div class="row"><span>render</span><span id="fps">-</span></div>
+  <div class="sep"></div>
+  <div class="row"><span>water</span><span id="slices">-</span></div>
+  <div class="row"><span>particles</span><span id="total">-</span></div>
+  <div class="row"><span>sim per frame</span><span id="simms">-</span></div>
+  <div class="row"><span>fluid budget</span><span id="budget">-</span></div>
+  <div class="row"><span>engine steps</span><span id="stepms">-</span></div>
+  <div class="row"><span>sim speed</span><span id="speed">-</span></div>
+  <div class="row"><span>spray</span><span id="spray">-</span></div>
+  <div class="row"><span>objects</span><span id="objects">-</span></div>
+  <div class="row"><span>sim time</span><span id="simtime">-</span></div>
+  <div id="note" class="note"></div>
+  <ul class="legend">
+    <li><span class="swatch water"></span>water: one surface interpolated across the slices</li>
+    <li><span class="swatch spray"></span>spray (particles view): a drop with fewer than two neighbours</li>
+  </ul>
+</div>
+<div id="controls" class="panel">
+  <h2 style="margin-top:0">Drop</h2>
+  <div class="buttons kinds" id="kinds"></div>
+  <label class="check"><input type="checkbox" id="rain"> rain (a small stone or bead every 0.45 s)</label>
+  <div class="buttons"><button id="clear">Clear objects</button><button id="reset">Reset water</button><button id="pause">Pause</button></div>
+  <h2>Water</h2>
+  <label>slices across depth <select id="slices-sel"></select></label>
+  <label>particles per slice <select id="particles"></select></label>
+  <label>iterations <select id="K"></select></label>
+  <label>checkpoint <select id="checkpoint"></select></label>
+  <label>speed <select id="rate"><option value="1">real time</option><option value="0.5">half real time</option></select></label>
+  <label title="Each frame, every slice's coarse-grid velocity moves this share toward its neighbour slices">slice coupling <input type="range" id="coupling" min="0" max="0.3" step="0.01"><output id="coupling-out"></output></label>
+  <label title="XSPH: each particle's velocity moves this share toward its neighbours' mean (keeps the still pool still)">velocity smoothing <input type="range" id="xsph" min="0" max="0.5" step="0.01"><output id="xsph-out"></output></label>
+  <label class="check"><input type="checkbox" id="crosshatch"> cross-hatch: slices along x too</label>
+  <label>cross slices <select id="xslices"></select></label>
+  <label title="Vertical velocity blending where the two slice families cross">cross coupling <input type="range" id="xcoupling" min="0" max="0.5" step="0.01"><output id="xcoupling-out"></output></label>
+  <label title="Where two walls cross they share a water column: each feels the other's height as a pressure that moves water along it (1 = hydrostatic); a wave in one family drives the other">cross head <input type="range" id="xhead" min="0" max="4" step="0.1"><output id="xhead-out"></output></label>
+  <h2>View</h2>
+  <label>view <select id="view"><option value="surface">water surface</option><option value="splats">liquid splats (old)</option><option value="particles">particles by slice</option></select></label>
+  <label title="Gaussian along each slice's surface profile, in particle spacings">surface smoothing <input type="range" id="smooth" min="0" max="4" step="0.1"><output id="smooth-out"></output></label>
+  <label title="Surface jitter is averaged over about this many frames; real waves and splashes are followed at once">calm (frames) <input type="range" id="calm" min="0" max="12" step="1"><output id="calm-out"></output></label>
+  <label title="How far each slice's surface leans toward its neighbour slices'">blend slices <input type="range" id="blend" min="0" max="0.6" step="0.05"><output id="blend-out"></output></label>
+  <label title="Radius of the airborne drops, in particle spacings">drop size <input type="range" id="drop" min="0.3" max="1.2" step="0.05"><output id="drop-out"></output></label>
+  <label>absorption <input type="range" id="absorb" min="0.2" max="3" step="0.05"><output id="absorb-out"></output></label>
+  <label>thickness <input type="range" id="thick" min="0.2" max="3" step="0.05"><output id="thick-out"></output></label>
+  <div class="tip">Click the pool to drop the selected object from 0.8 m. Drag to orbit, wheel to zoom, F to reframe.</div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

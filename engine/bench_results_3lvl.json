@@ -1,0 +1,186 @@
+[
+ {
+  "particles": 1800,
+  "hz": 60.0,
+  "engine_ms_per_step": {
+   "3": 0.3935,
+   "5": 0.6555,
+   "6": 0.7823,
+   "10": 1.2953
+  },
+  "engine_ms_per_sim_s": {
+   "3": 23.61,
+   "5": 39.33,
+   "6": 46.94,
+   "10": 77.72
+  },
+  "engine_ms_per_step_median": {
+   "3": 0.4027,
+   "5": 0.7401,
+   "6": 0.7847,
+   "10": 1.4602
+  },
+  "engine_ms_per_iteration": 0.1288,
+  "engine_step_overhead_ms": 0.0071,
+  "breakdown_ms": {
+   "begin_step": 0.0144,
+   "sort": 0.0206,
+   "neighbours": 0.0204,
+   "gradient": 0.0187,
+   "encode": 0.017,
+   "members": 0.0251,
+   "block_fine": 0.0418,
+   "coarse_pre0": 0.0286,
+   "coarse_block0": 0.0229,
+   "coarse_pre1": 0.0143,
+   "coarse_block1": 0.0269,
+   "coarse_pre2": 0.0213,
+   "coarse_block2": 0.0234,
+   "delta_sum": 0.0062,
+   "post_pre": 0.025,
+   "post_block": 0.045,
+   "scale": 0.0236,
+   "apply": 0.0041,
+   "finish_step": 0.004
+  },
+  "max_neighbours": 20
+ },
+ {
+  "particles": 10011,
+  "hz": 60.0,
+  "engine_ms_per_step": {
+   "3": 0.9517,
+   "5": 1.6957,
+   "6": 2.0811,
+   "10": 3.5621
+  },
+  "engine_ms_per_sim_s": {
+   "3": 57.1,
+   "5": 101.74,
+   "6": 124.87,
+   "10": 213.73
+  },
+  "engine_ms_per_step_median": {
+   "3": 1.0369,
+   "5": 1.8223,
+   "6": 2.1678,
+   "10": 3.8155
+  },
+  "engine_ms_per_iteration": 0.3729,
+  "engine_step_overhead_ms": -0.167,
+  "breakdown_ms": {
+   "begin_step": 0.0214,
+   "sort": 0.0106,
+   "neighbours": 0.0271,
+   "gradient": 0.0094,
+   "encode": 0.0469,
+   "members": 0.0091,
+   "block_fine": 0.1037,
+   "coarse_pre0": 0.0065,
+   "coarse_block0": 0.0122,
+   "coarse_pre1": 0.0045,
+   "coarse_block1": 0.0102,
+   "coarse_pre2": 0.0041,
+   "coarse_block2": 0.0524,
+   "delta_sum": 0.0039,
+   "post_pre": 0.0252,
+   "post_block": 0.0827,
+   "scale": 0.0082,
+   "apply": 0.004,
+   "finish_step": 0.0041
+  },
+  "max_neighbours": 20
+ },
+ {
+  "particles": 49928,
+  "hz": 60.0,
+  "engine_ms_per_step": {
+   "3": 4.6536,
+   "5": 7.8866,
+   "6": 9.6158,
+   "10": 15.4577
+  },
+  "engine_ms_per_sim_s": {
+   "3": 279.21,
+   "5": 473.19,
+   "6": 576.95,
+   "10": 927.46
+  },
+  "engine_ms_per_step_median": {
+   "3": 4.8244,
+   "5": 8.3721,
+   "6": 9.8876,
+   "10": 15.7072
+  },
+  "engine_ms_per_iteration": 1.5434,
+  "engine_step_overhead_ms": 0.0234,
+  "breakdown_ms": {
+   "begin_step": 0.0433,
+   "sort": 0.0179,
+   "neighbours": 0.1022,
+   "gradient": 0.0153,
+   "encode": 0.0791,
+   "members": 0.0121,
+   "block_fine": 0.5369,
+   "coarse_pre0": 0.0183,
+   "coarse_block0": 0.0343,
+   "coarse_pre1": 0.0061,
+   "coarse_block1": 0.0184,
+   "coarse_pre2": 0.0061,
+   "coarse_block2": 0.0593,
+   "delta_sum": 0.0081,
+   "post_pre": 0.0633,
+   "post_block": 0.412,
+   "scale": 0.0128,
+   "apply": 0.0101,
+   "finish_step": 0.0082
+  },
+  "max_neighbours": 20
+ },
+ {
+  "particles": 100128,
+  "hz": 60.0,
+  "engine_ms_per_step": {
+   "3": 9.2515,
+   "5": 15.5149,
+   "6": 18.981,
+   "10": 31.8639
+  },
+  "engine_ms_per_sim_s": {
+   "3": 555.09,
+   "5": 930.89,
+   "6": 1138.86,
+   "10": 1911.83
+  },
+  "engine_ms_per_step_median": {
+   "3": 9.7051,
+   "5": 16.1852,
+   "6": 19.4802,
+   "10": 32.7553
+  },
+  "engine_ms_per_iteration": 3.2303,
+  "engine_step_overhead_ms": -0.4394,
+  "breakdown_ms": {
+   "begin_step": 0.0936,
+   "sort": 0.028,
+   "neighbours": 0.1844,
+   "gradient": 0.0224,
+   "encode": 0.1508,
+   "members": 0.0167,
+   "block_fine": 1.1905,
+   "coarse_pre0": 0.0672,
+   "coarse_block0": 0.0507,
+   "coarse_pre1": 0.0081,
+   "coarse_block1": 0.0201,
+   "coarse_pre2": 0.0061,
+   "coarse_block2": 0.1289,
+   "delta_sum": 0.0138,
+   "post_pre": 0.2072,
+   "post_block": 0.8648,
+   "scale": 0.0134,
+   "apply": 0.0123,
+   "finish_step": 0.0102
+  },
+  "max_neighbours": 20
+ }
+]

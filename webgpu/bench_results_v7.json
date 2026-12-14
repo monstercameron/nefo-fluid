@@ -1,0 +1,89 @@
+{
+ "backend": "Vulkan",
+ "hz": 60,
+ "weights": "v7-60hz-3lvl",
+ "steps_per_burst": 10,
+ "repeats": 9,
+ "rows": [
+  {
+   "particles": 1800,
+   "ms_per_step": {
+    "5": 7.0267
+   },
+   "ms_per_step_median": {
+    "5": 8.8586
+   },
+   "pct_budget": {
+    "5": 175.7
+   },
+   "ptx_ms_per_step": {
+    "3": 0.579,
+    "5": 0.9222,
+    "10": 1.7463
+   },
+   "max_neighbours": 25
+  },
+  {
+   "particles": 10011,
+   "ms_per_step": {
+    "5": 18.1316
+   },
+   "ms_per_step_median": {
+    "5": 19.3573
+   },
+   "pct_budget": {
+    "5": 453.3
+   },
+   "ptx_ms_per_step": {
+    "3": 1.6135,
+    "5": 2.519,
+    "10": 5.3126
+   },
+   "max_neighbours": 26
+  },
+  {
+   "particles": 49928,
+   "ms_per_step": {
+    "5": 53.4331
+   },
+   "ms_per_step_median": {
+    "5": 64.1065
+   },
+   "pct_budget": {
+    "5": 1335.8
+   },
+   "ptx_ms_per_step": {
+    "3": 8.6673,
+    "5": 13.8463,
+    "10": 19.1121
+   },
+   "max_neighbours": 29
+  },
+  {
+   "particles": 100128,
+   "ms_per_step": {
+    "5": 98.7838
+   },
+   "ms_per_step_median": {
+    "5": 108.0779
+   },
+   "pct_budget": {
+    "5": 2469.6
+   },
+   "ptx_ms_per_step": {
+    "3": 14.9523,
+    "5": 23.1239,
+    "10": 40.6506
+   },
+   "max_neighbours": 32
+  }
+ ],
+ "features": {
+  "backend": "Vulkan",
+  "adapter": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+  "subgroups": true,
+  "timestamps": true,
+  "f16_storage": "pack2x16float (core WGSL)",
+  "shader_f16_math": false
+ }
+}

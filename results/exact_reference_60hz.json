@@ -1,0 +1,18 @@
+{
+ "source": "runs/fleet/reference-cache/exact2_dambreak_60hz_120steps_every1_jitter0.05.npz",
+ "solver": "sim/exact.py exact_solve: Gauss-Newton-diagonal preconditioned L-BFGS, Armijo backtracking, pair list rebuilt past 0.45 x margin, stop at relative energy change < 1e-7 for 3 iterations or 1000 iterations (sweep.REFERENCE_ITERATIONS)",
+ "scene": "dam break 0.4 x 0.8 m in a 1.6 m tank, spacing 0.0133 m, 1,800 particles, jitter 0.05, 60 Hz, physical stiffness (sweep.scene_at)",
+ "produced_by": "fleet job ref-exact2 (python ref_cache.py), RTX 5090; the job crashed after writing the 60 Hz cache, before printing its summary (runs/fleet/ref-exact2.log)",
+ "metrics_computed_by": "docs/scripts/extract_results.py with the formulas of sim/bench.py and sim/sweep.py",
+ "frames": 121,
+ "seconds": 2.0,
+ "isolated_last_s": 0.1754,
+ "isolated_last_s_stored": 0.1754,
+ "final_mean_height_m": 0.18,
+ "peak_compression": 0.0431,
+ "peak_compression_excluding_frame0": 0.0283,
+ "wall_mass_after_1s": 0.0417,
+ "front_arrival_s": 0.483,
+ "ms_per_step": 37574.6,
+ "caveat": "Convergence of each step was not logged; single run, single seed."
+}

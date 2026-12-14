@@ -1,0 +1,96 @@
+# nefo-fluid .gitignore
+# Policy: commit source, docs, curated results/ tables and small demo assets. Never commit checkpoints,
+# raw run folders, videos, caches, machine state, or anything that names a host, key, IP or account.
+
+# ---------------------------------------------------------------- secrets and credentials (belt and braces)
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*_vast
+*_vast.pub
+.ssh/
+*secret*
+*token*
+!**/tokenizer*
+credentials*
+*.credentials
+# local T3 Code project id read by review/ask_*.sh
+review/.t3_project
+# raw peer-model transport output (errors, JSON envelopes)
+review/*.raw.txt
+review/*.json
+
+# ---------------------------------------------------------------- model checkpoints and training output
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.tmp
+# Raw run folders (564 MB, mostly checkpoints). Curated tables live in results/.
+runs/
+# includes runs/debug/ (scratch, in active use)
+
+# ---------------------------------------------------------------- videos and large media
+clips/
+*.mp4
+*.mov
+*.mkv
+*.avi
+
+# ---------------------------------------------------------------- caches and generated artefacts
+__pycache__/
+*.py[cod]
+*.npz
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# NVRTC PTX cache, regenerated automatically (engine/ENGINE_LOG.md)
+engine/build/
+node_modules/
+.venv/
+venv/
+
+# ---------------------------------------------------------------- scratch
+engine/scratch/
+webgpu/scratch/
+scratch/
+# visual-review screenshot rounds (~45 MB of PNGs, regenerated per round)
+viewer3d/review/
+# pre-optimization copy of the WGSL engine kept by the optimization agent
+webgpu/baseline/
+viewer3d/_*
+*.log
+
+# ---------------------------------------------------------------- viewer / server runtime state
+state.json
+state-*.json
+**/state.json
+
+# ---------------------------------------------------------------- rented-GPU fleet runtime state (hosts, ports, spend)
+fleet/state/
+fleet/endpoints.txt
+fleet/status.txt
+fleet/fleet.log
+fleet/credit_start.txt
+fleet/queue.txt
+fleet/local.sh
+fleet/*.log
+# code tarball pushed to boxes: contains init checkpoints
+fleet/*.tgz
+
+# ---------------------------------------------------------------- OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
