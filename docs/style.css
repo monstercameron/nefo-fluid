@@ -106,3 +106,5 @@ footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule);
   figure.wide, .tablewrap.wide { margin-left: 0; margin-right: 0; }
   a { color: inherit; text-decoration: none; }
 }
+
+.demo-link { margin: 0.8em 0 0; padding: 0.55em 0.9em; border-left: 3px solid #2f7fb8; background: rgba(47,127,184,0.08); }

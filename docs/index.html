@@ -22,6 +22,7 @@
 <h1 class="title">Learned Implicit-Euler Optimizers for Real-Time Game Fluids</h1>
 <p class="subtitle">A NeDO-style graph-network solver for particle fluids, two hand-built inference engines, and an honest ledger of what fails under a 4&nbsp;ms frame budget</p>
 <p class="authors"><strong>nefo-fluid contributors</strong> &middot; peer review of the working notes by Gemini 4 Neon and GPT-6.3 Astra (language models; see Acknowledgements)</p>
+<p class="demo-link"><a href="demo/"><strong>Try the live demo</strong></a>: a 2D water tank running the learned solver in your browser through WebGPU. Click or drag to splash. Source: <a href="https://github.com/monstercameron/nefo-fluid">github.com/monstercameron/nefo-fluid</a>.</p>
 
 <div class="status"><b>Status.</b> This is a research log written up as a paper, not a peer-reviewed publication. Most experiments are <b>single-seed</b>; most timings were taken on a <b>shared, time-sliced laptop GPU</b>. Every number below is copied by script from the result files in <a href="../results/">results/</a> or quoted from the project logs (<code>DEVLOG.md</code>, <code>engine/ENGINE_LOG.md</code>, <code>webgpu/WEBGPU_LOG.md</code>), and each table says which. Two problems are <b>unsolved</b>: spray at low iteration counts and, more importantly, long-horizon energy injection (&ldquo;thrashing&rdquo;).</div>
 
