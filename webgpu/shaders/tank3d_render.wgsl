@@ -19,7 +19,7 @@ struct RU {
   tank: vec4f,    // W (x), glass top y, D (z), glass thickness
   tank2: vec4f,   // gravel depth, trim height, table top y, wall z
   hfd: vec4f,     // heightfield nx, nz, cell x, cell z
-  hfs: vec4f,     // min height, max height, rest level, particle spacing
+  hfs: vec4f,     // unused, light-bar gloss intensity, rest level, particle spacing
   bar: vec4f,     // light bar x0, x1, underside y, centre z
   par: vec4f,     // sprite radius, bulk threshold, absorption scale, exposure
   flt: vec4f,     // filter world sigma, depth band, max radius px, bar intensity
@@ -327,6 +327,20 @@ fn hf_h(p: vec3f) -> f32 { return hf_at(p.x, p.z).h; }
 
 fn hf_normal(p: vec3f) -> vec3f { let s = hf_at(p.x, p.z); return normalize(vec3f(-s.g.x, 1.0, -s.g.y)); }
 
+// glossy highlight of the lid's light bar on the water surface seen from above: the reflected ray meets the bar's
+// plane at q; a lobe around the bar's emitting strip, widening with the distance travelled (a slightly rough surface)
+fn bar_gloss(p: vec3f, n: vec3f, rd: vec3f) -> vec3f {
+  let r = reflect(rd, n);
+  if (r.y <= 0.02) { return vec3f(0.0); }
+  let t = (R.bar.z - p.y) / r.y;
+  let q = p + r * t;
+  let sg = 0.006 + 0.05 * t;
+  let dz = max(abs(q.z - R.bar.w) - 0.045, 0.0) / sg;
+  let dx = max(max(R.bar.x - q.x, q.x - R.bar.y), 0.0) / sg;
+  let key = pow(max(dot(r, normalize(KEY_DIR)), 0.0), 900.0) * vec3f(5.0, 4.8, 4.4);
+  return R.hfs.y * (vec3f(9.0, 8.9, 8.5) * exp(-(dz * dz + dx * dx)) + key);
+}
+
 fn caustic_at(x: f32, z: f32) -> f32 {
   let nx = i32(R.hfd.x);
   let nz = i32(R.hfd.y);
@@ -495,6 +509,11 @@ fn material(h: Hit, p: vec3f) -> Mat {
         let oak = mix(vec3f(0.3, 0.2, 0.12), vec3f(0.42, 0.29, 0.18), grain + 0.15 * hash3(vec3f(slat, 1.0, 2.0)));
         m.alb = mix(oak, vec3f(0.025, 0.022, 0.02), gap);
         m.n = normalize(h.n + vec3f(0.35 * (f - 0.35) * (1.0 - gap), 0.0, 0.0));
+        // a thin horizontal shelf light across the panel: the sharp horizontal edge the water's grazing reflection
+        // shows (and ripples bend)
+        let strip = smoothstep(0.009, 0.006, abs(p.y - ty - 0.47));
+        m.emit = vec3f(2.4, 2.25, 2.0) * strip;
+        m.alb *= 1.0 - strip;
         m.spec = 0.03;
       } else {
         m.alb = vec3f(0.62, 0.6, 0.56) * (0.94 + 0.06 * fbm(p * 20.0));
@@ -855,6 +874,7 @@ fn fs_composite(@builtin(position) fc: vec4f) -> @location(0) vec4f {
           w *= 1.0 - men;
         }
         let fr = fresnel(0.02, dot(-rd, n));
+        if (e.kind == EV_SURFACE) { col += w * fr * bar_gloss(p, n, rd); }
         if (qn < 3u) { qro[qn] = p + n * 0.0005; qrd[qn] = reflect(rd, n); qw[qn] = w * fr; qwet[qn] = 0u; qn++; }
         else { col += w * fr * env(reflect(rd, n)); }
         w *= 1.0 - fr;

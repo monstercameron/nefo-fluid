@@ -59,6 +59,7 @@ const EX_HMEAN: u32 = 14u;
 const EX_FOAM: u32 = 15u;    // max foam on the surface map
 const EX_POKE: u32 = 16u;    // host: centre xyz, radius, direction xyz, speed (m/s), outward burst (m/s)
 const EX_HSLOPE: u32 = 25u;  // max surface slope (interior of the heightfield)
+const EX_RIPPLE: u32 = 26u;  // host: ripple kick centre x, z, radius, depth (m)
 
 struct Params {
   sz: vec4<u32>,      // n, list capacity, gnx, gny
@@ -101,14 +102,26 @@ fn ps(seg: u32, i: u32) -> u32 { return seg * U.sz.x + i; }
 
 // ------------------------------------------------------------------------------------------- kernel
 
-fn shape(q: f32) -> f32 {   // Wendland C2 without the constant: (1 - q)^4 (1 + 4q)
+override KERNEL: u32 = 0u;   // 0 = Wendland C2, 1 = cubic (M4) spline
+
+fn shape(q: f32) -> f32 {   // the kernel without its constant sigma: Wendland (1 - q)^4 (1 + 4q); cubic spline
   let t = max(1.0 - q, 0.0);
+  if (KERNEL == 1u) {
+    if (q <= 0.5) { return 1.0 - 6.0 * q * q + 6.0 * q * q * q; }
+    return 2.0 * t * t * t;
+  }
   let t2 = t * t;
   return t2 * t2 * (1.0 + 4.0 * q);
 }
 
-fn grad_w(d: vec3f, r: f32) -> vec3f {   // grad_i W(x_i - x_j) = -210 / (pi h^5) (1 - q)^3 d
-  let t = max(1.0 - r * U.ph1.y, 0.0);
+// grad_i W(x_i - x_j) = U.ph2.x f(q) d: Wendland -210 / (pi h^5) (1 - q)^3 d; cubic (8 / (pi h^5)) (shape'(q) / q) d
+fn grad_w(d: vec3f, r: f32) -> vec3f {
+  let q = r * U.ph1.y;
+  let t = max(1.0 - q, 0.0);
+  if (KERNEL == 1u) {
+    if (q <= 0.5) { return (U.ph2.x * (-12.0 + 18.0 * q)) * d; }
+    return (U.ph2.x * (-6.0 * t * t / max(q, 1e-6))) * d;
+  }
   return (U.ph2.x * t * t * t) * d;
 }
 
@@ -1244,10 +1257,25 @@ fn nxz() -> u32 { return U.hf.x * U.hf.y; }
 
 @compute @workgroup_size(256)
 fn k_hf_clear(@builtin(global_invocation_id) gid: vec3u) {
-  if (gid.x < 2u * nxz()) { atomicStore(&HFA[gid.x], 0u); }
+  if (gid.x < 4u * nxz()) { atomicStore(&HFA[gid.x], 0u); }
 }
 
-// bulk particles (not spray) splat a cap of height y + s/2 sqrt(1 - (r/R)^2) into the columns within R
+const HF_FIX: f32 = 1.0e6;   // fixed point of the surface average sums
+
+// Column height = Shepard average of y + s/2 over the surface particles (bulk-ness below 0.85) within R, weight
+// (1 - (r/R)^2)^2 (HFA: [2 nxz] sum w y, [3 nxz] sum w), kept within one spacing below the cap envelope of all bulk
+// particles (HFA [0]: max of y + s/2 sqrt(1 - (r/R)^2)), which also stands in where no surface particle reaches. The
+// average keeps troughs and has no cap noise; the band stops deep low-bulk particles (under a body) pulling it down.
+fn hf_column(c: u32) -> f32 {
+  let top = bitcast<f32>(atomicLoad(&HFA[c]));
+  let sw = f32(atomicLoad(&HFA[3u * nxz() + c]));
+  if (sw < 0.05 * HF_FIX) { return top; }
+  let avg = f32(atomicLoad(&HFA[2u * nxz() + c])) / sw;
+  return clamp(avg, top - U.ph5.y, top);
+}
+
+// bulk particles (not spray) splat a cap of height y + s/2 sqrt(1 - (r/R)^2) into the columns within R; surface
+// particles also add to the weighted average
 @compute @workgroup_size(256)
 fn k_hf_splat(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
@@ -1263,6 +1291,7 @@ fn k_hf_splat(@builtin(global_invocation_id) gid: vec3u) {
   let z0 = max(i32(floor((x.z - R) / cz)), 0);
   let z1 = min(i32(floor((x.z + R) / cz)), i32(U.hf.y) - 1);
   let foam = x.w;
+  let surf = F[U.fo2.w + i] < 0.85;
   for (var gz = z0; gz <= z1; gz++) {
     for (var gx = x0; gx <= x1; gx++) {
       let dx = (f32(gx) + 0.5) * cx - x.x;
@@ -1271,6 +1300,11 @@ fn k_hf_splat(@builtin(global_invocation_id) gid: vec3u) {
       if (q < 1.0) {
         let c = u32(gz) * U.hf.x + u32(gx);
         atomicMax(&HFA[c], bitcast<u32>(max(x.y + hs * sqrt(1.0 - q), 0.0)));
+        if (surf) {
+          let w = (1.0 - q) * (1.0 - q);
+          atomicAdd(&HFA[2u * nxz() + c], u32(w * max(x.y + hs, 0.0) * HF_FIX));
+          atomicAdd(&HFA[3u * nxz() + c], u32(w * HF_FIX));
+        }
         if (foam > 0.02) { atomicMax(&HFA[nxz() + c], bitcast<u32>(foam * (1.0 - q))); }
       }
     }
@@ -1293,7 +1327,7 @@ fn k_hf_blur_x(@builtin(global_invocation_id) gid: vec3u) {
     let x = gx + k;
     if (x < 0 || x >= i32(U.hf.x)) { continue; }
     let g = gauss(k);
-    h += g * bitcast<f32>(atomicLoad(&HFA[row + u32(x)]));
+    h += g * hf_column(row + u32(x));
     f += g * bitcast<f32>(atomicLoad(&HFA[nxz() + row + u32(x)]));
     w += g;
   }
@@ -1320,10 +1354,11 @@ fn k_hf_blur_z(@builtin(global_invocation_id) gid: vec3u) {
   HF[m + c] = vec4f(a / w, 0.0, 0.0);
 }
 
-fn hf1(x: i32, z: i32) -> f32 {
+fn hf1(x: i32, z: i32) -> f32 {   // particle surface + ripple layer
   let cx = clamp(x, 0, i32(U.hf.x) - 1);
   let cz = clamp(z, 0, i32(U.hf.y) - 1);
-  return HF[nxz() + u32(cz) * U.hf.x + u32(cx)].x;
+  let c = u32(cz) * U.hf.x + u32(cx);
+  return HF[nxz() + c].x + HF[5u * nxz() + c].x;
 }
 
 // gradient, and where a vertical light ray refracted at the surface lands on the floor (offset from the column)
@@ -1334,7 +1369,7 @@ fn k_hf_grad(@builtin(global_invocation_id) gid: vec3u) {
   if (c >= m) { return; }
   let gx = i32(c % U.hf.x);
   let gz = i32(c / U.hf.x);
-  let h = HF[m + c];
+  let h = vec2f(HF[m + c].x + HF[5u * m + c].x, HF[m + c].y);
   let dx = (hf1(gx + 1, gz) - hf1(gx - 1, gz)) / (2.0 * U.hf2.x);
   let dz = (hf1(gx, gz + 1) - hf1(gx, gz - 1)) / (2.0 * U.hf2.y);
   HF[2u * m + c] = vec4f(h.x, dx, dz, h.y);
@@ -1342,6 +1377,60 @@ fn k_hf_grad(@builtin(global_invocation_id) gid: vec3u) {
   let t = refract(vec3f(0.0, -1.0, 0.0), nrm, U.hf3.y);
   let o = t.xz * (h.x / max(-t.y, 0.2));
   HF[3u * m + c] = vec4f(o, 0.0, 0.0);
+}
+
+// Ripple layer (render only): a 2D wave equation on the heightfield grid, u_tt = c^2 lap u, with c = 0.25 m/s (a
+// capillary-gravity ripple of a few cm), reflecting off the panes (mirrored edges), damped to e^-1 in ~2 s. The particle
+// surface carries the slosh and waves; at ~1.5 cm spacing its noise at rest is as large as a fingertip's ripples, so
+// pokes and splashes also kick this layer, which is added to the surface height before the gradient (HF[5 nxz]: x = u,
+// y = previous u, z = next u).
+const RIPPLE_C: f32 = 0.25;
+const RIPPLE_DAMP: f32 = 0.996;
+
+fn rip(x: i32, z: i32) -> f32 {
+  let cx = clamp(x, 0, i32(U.hf.x) - 1);
+  let cz = clamp(z, 0, i32(U.hf.y) - 1);
+  return HF[5u * nxz() + u32(cz) * U.hf.x + u32(cx)].x;
+}
+
+// a smooth dent of depth d and radius R at (x, z), applied to u and its previous value (it starts at rest)
+@compute @workgroup_size(256)
+fn k_ripple_kick(@builtin(global_invocation_id) gid: vec3u) {
+  let c = gid.x;
+  let m = nxz();
+  if (c >= m) { return; }
+  let e = U.fo.w + EX_RIPPLE;
+  let p = vec2f((f32(c % U.hf.x) + 0.5) * U.hf2.x, (f32(c / U.hf.x) + 0.5) * U.hf2.y);
+  let r = length(p - vec2f(F[e], F[e + 1u]));
+  if (r >= F[e + 2u]) { return; }
+  let dent = -F[e + 3u] * 0.5 * (1.0 + cos(3.14159265 * r / F[e + 2u]));
+  let v = HF[5u * m + c];
+  HF[5u * m + c] = vec4f(v.x + dent, v.y + dent, v.z, 0.0);
+}
+
+// one leapfrog step of dt = 1/120 s into z
+@compute @workgroup_size(256)
+fn k_ripple_step(@builtin(global_invocation_id) gid: vec3u) {
+  let c = gid.x;
+  let m = nxz();
+  if (c >= m) { return; }
+  let gx = i32(c % U.hf.x);
+  let gz = i32(c / U.hf.x);
+  let v = HF[5u * m + c];
+  let k = RIPPLE_C / 120.0;
+  let ax = (k / U.hf2.x) * (k / U.hf2.x);
+  let az = (k / U.hf2.y) * (k / U.hf2.y);
+  let lap = ax * (rip(gx + 1, gz) + rip(gx - 1, gz) - 2.0 * v.x) + az * (rip(gx, gz + 1) + rip(gx, gz - 1) - 2.0 * v.x);
+  HF[5u * m + c] = vec4f(v.x, v.y, v.x + RIPPLE_DAMP * (v.x - v.y) + lap, 0.0);   // velocity damping
+}
+
+@compute @workgroup_size(256)
+fn k_ripple_swap(@builtin(global_invocation_id) gid: vec3u) {
+  let c = gid.x;
+  let m = nxz();
+  if (c >= m) { return; }
+  let v = HF[5u * m + c];
+  HF[5u * m + c] = vec4f(v.z, v.x, 0.0, 0.0);
 }
 
 fn hoff(x: i32, z: i32) -> vec2f {

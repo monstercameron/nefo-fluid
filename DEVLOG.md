@@ -966,3 +966,44 @@ Measured at 20K particles: the slosh e-fold (tau) from the mode-1 envelope, and 
   | DFSPH images 2x(1+3) | 13.8 |
 
   Sim means are 7.9-8.5 ms.
+
+## 2026-12-14: 3D tank, round 10: cold-lattice tests and surface ripples
+
+Measure-only tests of the "glassy lattice" hypothesis on the PBF fill defaults (20K, Wendland, h 2.1s, 3x4 iterations), then
+render work. Theory: slosh period about 1.383-1.39 s.
+
+- **h / kernel sweep** (20K, CAP raised to 384 for the test only): no setting melts the lattice or fixes the period.
+
+  | kernel, h | rest mm/s | p99 dens | clamps/substep | tau s | T s | g(r) peak / first min | cell shear at 0.5 s |
+  |---|---|---|---|---|---|---|---|
+  | Wendland 2.1 | 3.3 | 1.038 | - | 5.7 | 1.29 | 5.35 / 0.08 | -144% |
+  | Wendland 2.5 | 18.4 | 1.035 | 333 | 4.17 | 1.327 | 8.71 / 0.00 | -140% |
+  | Wendland 2.9 | 40.7 | 1.022 | 893 | 4.82 | 1.291 | 5.32 / 0.27 | -158% |
+  | Wendland 3.2 | 52.4 | 1.016 | 2060 | 4.44 | 1.267 | 4.88 / 0.29 | -143% |
+  | cubic 2.1 | 6.2 | 1.054 | 349 | 5.39 | 1.327 | 4.47 / 0.29 | -137% |
+  | cubic 2.5 | 40.8 | 1.027 | 1027 | 6.36 | 1.275 | 5.44 / 0.10 | -151% |
+
+  Larger h only adds rest noise and wall-clamp hits; T stays 1.27-1.33 and tau 4.2-6.4 s.
+- **Amplitude sweep** (poke speed): 0.3x (2.6 mm) tau 6.2 s, T 1.24-1.32; 1x (8.9 mm) tau 5.8 s, T 1.26-1.30;
+  3x (27 mm) tau 4.0 s, T 1.34 -> 1.26; 6x (56 mm) tau 3.8 s, T 1.38 -> 1.29. Large slosh runs at the theoretical
+  period, and the period shortens as it decays: strain-softening (finite-amplitude softening is also expected in
+  this depth, so this is supporting rather than proof).
+- **N sweep, iterations scaled by N^(1/3)**: 5K/3 it tau 3.16 s, T 1.24, g(r) peak 2.5 (liquid-like, coarse);
+  20K/4 it tau 5.7 s, T 1.29; 50K/5 it tau 6.16 s, T 1.30, rest 60 mm/s, g(r) peak 4.7 / min 0.15.
+- **Shear rebound**, v_x = v0 cos(pi y / H) (20K): v0 5 and 20 mm/s swing to -61 to -67% at 1.0 s (an elastic
+  oscillation, period about 1.9 s, G_eff about 70 Pa); v0 100 mm/s decays monotonically. The same at h 2.5-3.2, with
+  cubic, and at 50K. Elastic at small strain, yielding at large: a glass.
+- **g(r) at rest** is crystalline (peak 5-9, first minimum near 0) and recrystallises within 10 s of stirring. Wall
+  layering rho(y): sharp peaks at 0.1-0.2s, 1.1s and 2.0-2.2s from the floor, smoothing by about 3s.
+- **Verdict**: the water is a weakly elastic glass at rest (shear rebound, crystalline g(r), strain-softening), and
+  that explains the short period and the low-amplitude tau. Kernel width and kernel shape do not remove it, so the
+  next lever is the solver itself (FLIP/APIC, waiting on the peers).
+
+Render (no change to the simulation):
+- Heightfield: Shepard average of surface particles (bulk < 0.85, fixed-point atomicAdd weights (1-q)^2), clamped to
+  the top cap; blur sigma 0.9s. The weighted average at blur 0.3 was too noisy at rest (max slope 1.06).
+- A render-only ripple layer: a 2D wave equation on the heightfield grid (c 0.25 m/s, mirrored panes, e^-1 in about
+  2 s), kicked by poke and splash and added to the surface height before the gradient and the caustics.
+- An analytic glossy highlight of the light bar and the key light on the surface, a thin shelf light on the back
+  panel (a horizontal edge for the grazing reflection), and a default camera pitch of 0.32 rad.
+- Options: `kernel` = "wendland" | "cubic" (URL `?kernel=cubic`).
