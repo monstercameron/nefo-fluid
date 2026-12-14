@@ -51,6 +51,9 @@ export const DEFAULTS = {
   bulkDens: 0.33,      // neighbours within h (self excluded, glass fill counted) over the interior count, below
                        // which a particle is spray, drawn as a droplet
   wallFill: "exterior", // wall-fill table: "exterior" (missing lattice summed directly) or "lattice" (original)
+  images: 0,           // 1: the glass planes act by mirror images of the fluid (exact J^T); 0: the fill table
+  dfProject: 1,        // DFSPH: projected Jacobi on the accumulated multiplier (1) or clamped increments (0)
+  dfWarmGate: 0.85,    // DFSPH: no warm start below this density ratio
 };
 
 const shape = (q) => (q >= 1 ? 0 : (1 - q) ** 4 * (1 + 4 * q));
@@ -160,7 +163,7 @@ export class Sim {
     this.aWords = this.cells + 16 + 6 * NBODY;
     const d = device, ST = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
     const buf = (size, usage = ST) => d.createBuffer({ size: Math.max(256, Math.ceil(size / 256) * 256), usage });
-    this.ubuf = buf(4 * 72, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    this.ubuf = buf(4 * 76, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     this.bufs = { PS: buf(8 * 16 * n), I: buf(4 * this.iWords), A: buf(4 * this.aWords), F: buf(4 * this.fWords),
       HFA: buf(4 * 2 * this.nxz), HF: buf(16 * 5 * this.nxz) };
     const C = GPUShaderStage.COMPUTE;
@@ -183,7 +186,7 @@ export class Sim {
     const o = this.opts, s = this.s, h = this.h, n = this.n;
     const dt = 1 / (60 * o.substeps);
     this.dt = dt;
-    const u = new Uint32Array(72), f = new Float32Array(u.buffer);
+    const u = new Uint32Array(76), f = new Float32Array(u.buffer);
     const df = o.solver === "dfsph";
     const io = this.io, fo = this.fo;
     const nint = this.sums.nint;
@@ -202,7 +205,8 @@ export class Sim {
     const cx = TANK.W / HF_NX, cz = TANK.D / HF_NZ;
     const sigmaCells = (o.blur * s) / cx;
     u.set([HF_NX, HF_NZ, Math.ceil(2.5 * sigmaCells), fo.kap], 56);
-    f.set([cx, cz, 0.95 * s, sigmaCells, GRID_TOP, 1 / 1.33, 5.0, o.bilateral, o.dfGamma, o.dfDivDens, 1 / this.sums.nh, o.wallMirror], 60);
+    f.set([cx, cz, 0.95 * s, sigmaCells, GRID_TOP, 1 / 1.33, 5.0, o.bilateral, o.dfGamma, o.dfDivDens, 1 / this.sums.nh, o.wallMirror,
+      o.images, o.dfProject, o.dfWarmGate, 0], 60);
     this.device.queue.writeBuffer(this.ubuf, 0, u);
   }
 
@@ -687,7 +691,8 @@ async function main() {
     const o = {};
     for (const k of ["substeps", "iterations"]) if (params.has(k)) o[k] = +params.get(k);
     for (const k of ["omega", "xsph", "scorr", "relaxation", "bilateral", "maxMove", "blur", "hSpacings",
-      "divIterations", "dfOmega", "dfGamma", "dfDivDens"]) {
+      "divIterations", "dfOmega", "dfGamma", "dfDivDens", "images", "dfProject", "dfWarmGate",
+      "wallMirror", "wallR"]) {
       if (params.has(k)) o[k] = +params.get(k);
     }
     for (const k of ["solver", "wallFill"]) if (params.has(k)) o[k] = params.get(k);

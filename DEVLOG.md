@@ -922,3 +922,47 @@ render looks and works like a real fish tank but in real time".
   - Hypothesis for the remaining loss: Jacobi PBF's position projection is dissipative at this resolution
     (about 17 particles over the depth). The next step is a symmetric wall term (boundary particles or a mirrored
     pair force) inside DFSPH.
+
+## 2026-12-14: 3D tank wall-boundary experiments, round 9 (agent: 3D tank)
+
+Measured at 20K particles: the slosh e-fold (tau) from the mode-1 envelope, and the rest pool after 6 s.
+
+- **Akinci boundary samples (stopped after review).**
+  - A single Akinci layer at h = 2.1s puts 40% too much mass in the first fluid layer. The single-layer volume
+    estimate rho0 / sum W_bk overshoots at this support radius.
+  - PBF with the samples:
+    - one layer (Akinci volumes): tau 2.7 s;
+    - two frozen-lattice layers: tau 2.7 s;
+    - both are worse than the smooth fill (5.5 s): discrete samples add tangential roughness.
+  - With the multiplier mirrored (lambda_b = lambda_i), PBF heats to 77-168 mm/s.
+  - The code was removed.
+- **DFSPH warm start, now fixed.** Projected Jacobi runs on the accumulated multiplier, so excess warm-start pressure
+  is released. The warm start is gated below density 0.85 and for particles the divergence solve skips. With the old
+  clamped increments, gamma 0.85 blew up (rest 3.5 m/s). Projected, it is stable. But DFSPH is hot at rest in every
+  case: 52-370 mm/s over gamma 0-0.85 and wall multipliers 1 and 2. So its long tau (13-23 s) comes with heating.
+- **Steepened wall fill F(d0 + beta (d - d0)), beta 1.25-2:** tau 5.7 / 4.0 / 4.4 / 4.4 s. No gain, so it was removed.
+- **Exact mirror images of the fluid in the 5 glass planes** (option `images=1`):
+  - self-images carry the factor 2, and direct and image gradients are summed before squaring, so J^T is exact;
+  - no clamp hits; rest 3.7 mm/s;
+  - but tau 3.4 s in PBF (s_corr 0: 3.8 s);
+  - DFSPH with images: tau 6.1 s at 147 mm/s rest; converged (12 iterations) 26 mm/s, tau 4.5 s.
+- **Pattern:** every consistent wall gives tau 3.4-5.7 s and a period of 1.27-1.30 s, against theory 1.39 s. Only
+  configurations that heat the pool reach tau >= 10 s (and the correct period). Initial disorder (jitter 0.3) does
+  not help.
+  - Hypothesis, not tested: at about 17 particles over the depth, the cold particle fluid has shear stiffness from
+    its lattice order, which raises the frequency and dissipates energy. The heat "melts" it.
+  - The next lever is resolution or the kernel, not the walls.
+- **Defaults are unchanged:** PBF, fill table. tau 5.7 s, period 1.29 s, rest 3.3 mm/s, p99 density 1.038, about 1
+  clamp hit per substep.
+- **Bodies:** in PBF (fill and images) the ball floats with its centre 30 mm above the surface, the crate floats at
+  the surface, and the stone rests on the floor. In DFSPH they jiggle at 100+ mm/s.
+- **GPU time at 48.8K particles, p95 sim + render (shared GPU):**
+
+  | Configuration | p95 (ms) |
+  |---|---|
+  | PBF fill | 16.0 |
+  | PBF images | 14.5 |
+  | DFSPH images 2x(2+4) | 13.9 |
+  | DFSPH images 2x(1+3) | 13.8 |
+
+  Sim means are 7.9-8.5 ms.

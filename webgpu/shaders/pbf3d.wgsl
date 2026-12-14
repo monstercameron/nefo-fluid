@@ -81,6 +81,8 @@ struct Params {
   df: vec4f,          // DFSPH: warm-start factor gamma, divergence-solve density threshold; 1 / interior
                       // neighbours within h; wall multiplier factor (the fill stands in for mirrored
                       // particles with lambda_i: 2; 1 = the original one-sided form)
+  df2: vec4f,         // glass by mirror images (1) or fill table (0); DFSPH projected accumulation (1) or clamped
+                      // increments (0); DFSPH warm-start density gate; unused
 }
 
 @group(0) @binding(0) var<uniform> U: Params;
@@ -178,8 +180,13 @@ fn body_near(b: u32, p: vec3f, margin: f32) -> bool {
   return dot(d, d) < r * r;
 }
 
-// glass fill only: (fill, gradient)
+// glass fill only: (fill, gradient); nothing when the glass acts by mirror images
 fn fill_glass(p: vec3f) -> vec4f {
+  if (U.df2.x > 0.0) { return vec4f(0.0); }
+  return fill_planes(p);
+}
+
+fn fill_planes(p: vec3f) -> vec4f {
   let a = fill_tab(p.x);
   let b = fill_tab(U.ph3.x - p.x);
   let c = fill_tab(p.z);
@@ -202,6 +209,33 @@ fn fill_all(p: vec3f) -> vec4f {
   }
   return acc;
 }
+
+// Glass by mirror images (U.df2.x = 1): each flat pane within h of particle i reflects the fluid, x_j' = R x_j,
+// v_j' = R v_j, lambda_j' = lambda_j, with edge and corner images (up to 7 reflections S, a bit per axis) and i's own
+// images. In an axis-aligned box every image within h comes from a neighbour already in i's list. Exact J^T: the
+// self-image gradient is 2 grad W (d/dx_i of (I - R) x_i), and a neighbour's direct and image gradients are summed
+// before squaring.
+struct Mirror { mask: u32, P: vec3f }   // planes within h (bit 0 x, 1 y, 2 z) and their coordinates
+
+fn mirror_of(p: vec3f) -> Mirror {
+  var m: Mirror;
+  m.mask = 0u;
+  m.P = vec3f(select(U.ph3.x, 0.0, p.x < 0.5 * U.ph3.x), 0.0, select(U.ph3.y, 0.0, p.z < 0.5 * U.ph3.y));
+  if (U.df2.x == 0.0) { return m; }
+  let h = U.ph1.x;
+  if (min(p.x, U.ph3.x - p.x) < h) { m.mask |= 1u; }
+  if (p.y < h) { m.mask |= 2u; }
+  if (min(p.z, U.ph3.y - p.z) < h) { m.mask |= 4u; }
+  return m;
+}
+
+fn rsign(S: u32) -> vec3f {
+  return vec3f(select(1.0, -1.0, (S & 1u) != 0u), select(1.0, -1.0, (S & 2u) != 0u), select(1.0, -1.0, (S & 4u) != 0u));
+}
+
+fn reflected(q: vec3f, S: u32, P: vec3f) -> vec3f { let r = rsign(S); return r * q + (1.0 - r) * P; }
+
+fn uses(S: u32, m: Mirror) -> bool { return (S & ~m.mask) == 0u; }
 
 fn clamp_tank(p: vec3f) -> vec3f {
   let r = U.ph3.z;
@@ -470,18 +504,43 @@ fn k_lambda(@builtin(global_invocation_id) gid: vec3u) {
   let inv_h = U.ph1.y;
   let ir = U.ph2.y;
   let hsq = U.ph7.x;
+  let mi = mirror_of(xi);
   var sum = 1.0;   // self
   var own = vec3f(0.0);
   var sq = 0.0;
   for (var k = 0u; k < cnt; k++) {
-    let d = xi - PS[ps(CUR, I[U.io.w + k * n + i])].xyz;
+    let xj = PS[ps(CUR, I[U.io.w + k * n + i])].xyz;
+    let d = xi - xj;
     let r2 = dot(d, d);
+    var gj = vec3f(0.0);
     if (r2 < hsq) {
       let r = sqrt(r2 + 1e-30);
       sum += shape(r * inv_h);
-      let g = grad_w(d, r) * ir;
-      own += g;
-      sq += dot(g, g);
+      gj = grad_w(d, r) * ir;
+      own += gj;
+    }
+    for (var S = 1u; S < 8u && mi.mask != 0u; S++) {
+      if (!uses(S, mi)) { continue; }
+      let e = xi - reflected(xj, S, mi.P);
+      let q2 = dot(e, e);
+      if (q2 < hsq) {
+        let r = sqrt(q2 + 1e-30);
+        sum += shape(r * inv_h);
+        let g = grad_w(e, r) * ir;
+        own += g;
+        gj += rsign(S) * g;
+      }
+    }
+    sq += dot(gj, gj);
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u; S++) {
+    if (!uses(S, mi)) { continue; }
+    let e = xi - reflected(xi, S, mi.P);
+    let q2 = dot(e, e);
+    if (q2 < hsq) {
+      let r = sqrt(q2 + 1e-30);
+      sum += shape(r * inv_h);
+      own += 2.0 * grad_w(e, r) * ir;
     }
   }
   let fl = fill_all(xi);
@@ -509,17 +568,33 @@ fn k_delta(@builtin(global_invocation_id) gid: vec3u) {
   let li = F[U.fo.x + i];
   let inv_h = U.ph1.y;
   let hsq = U.ph7.x;
+  let mi = mirror_of(xi);
   var dp = vec3f(0.0);
   for (var k = 0u; k < cnt; k++) {
     let j = I[U.io.w + k * n + i];
-    let d = xi - PS[ps(CUR, j)].xyz;
+    let xj = PS[ps(CUR, j)].xyz;
+    let lij = li + F[U.fo.x + j];
+    for (var S = 0u; S < 8u; S++) {   // S = 0: the neighbour itself, then its mirror images
+      if (S > 0u && (mi.mask == 0u || !uses(S, mi))) { continue; }
+      let d = xi - reflected(xj, S, mi.P);
+      let r2 = dot(d, d);
+      if (r2 < hsq) {
+        let r = sqrt(r2 + 1e-30);
+        let ratio = shape(r * inv_h) * U.ph5.x;
+        let q2 = ratio * ratio;
+        dp += (lij - U.ph4.w * q2 * q2) * grad_w(d, r);
+      }
+    }
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u; S++) {   // own images: lambda_i + lambda_i'
+    if (!uses(S, mi)) { continue; }
+    let d = xi - reflected(xi, S, mi.P);
     let r2 = dot(d, d);
     if (r2 < hsq) {
       let r = sqrt(r2 + 1e-30);
       let ratio = shape(r * inv_h) * U.ph5.x;
       let q2 = ratio * ratio;
-      let scorr = -U.ph4.w * q2 * q2;
-      dp += (li + F[U.fo.x + j] + scorr) * grad_w(d, r);
+      dp += (2.0 * li - U.ph4.w * q2 * q2) * grad_w(d, r);
     }
   }
   dp *= U.ph2.y;
@@ -597,7 +672,7 @@ fn k_viscous(@builtin(global_invocation_id) gid: vec3u) {
   let v = vi + U.ph4.x * U.ph1.w * U.ph2.y * acc;
   // bulk-ness = neighbours within h (self excluded) over an interior particle's count, with the glass fill counted
   // as the neighbours it replaces: ~1 inside, ~0.5 on a free surface, 0 for an isolated droplet
-  let bulk = near * U.df.z + fill_glass(xi.xyz).x;
+  let bulk = near * U.df.z + fill_planes(xi.xyz).x;
   F[U.fo2.w + i] = bulk;
   let surface = clamp((0.95 - bulk) / 0.35, 0.0, 1.0);   // 1 near a free surface, 0 deep inside
   let gen = clamp((length(v) - U.ph6.x) * U.ph6.y, 0.0, 1.0) * surface;
@@ -699,18 +774,35 @@ fn k_df_prepare(@builtin(global_invocation_id) gid: vec3u) {
   let inv_h = U.ph1.y;
   let ir = U.ph2.y;
   let hsq = U.ph7.x;
+  let mi = mirror_of(xi);
   var sum = 1.0;
   var own = vec3f(0.0);
   var sq = 0.0;
   for (var k = 0u; k < cnt; k++) {
-    let d = xi - PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    let xj = PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    var gj = vec3f(0.0);
+    for (var S = 0u; S < 8u; S++) {   // the neighbour and its mirror images, summed before squaring
+      if (S > 0u && (mi.mask == 0u || !uses(S, mi))) { continue; }
+      let d = xi - reflected(xj, S, mi.P);
+      let r2 = dot(d, d);
+      if (r2 < hsq) {
+        let r = sqrt(r2 + 1e-30);
+        sum += shape(r * inv_h);
+        let g = grad_w(d, r) * ir;
+        own += g;
+        gj += rsign(S) * g;
+      }
+    }
+    sq += dot(gj, gj);
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u; S++) {
+    if (!uses(S, mi)) { continue; }
+    let d = xi - reflected(xi, S, mi.P);
     let r2 = dot(d, d);
     if (r2 < hsq) {
       let r = sqrt(r2 + 1e-30);
       sum += shape(r * inv_h);
-      let g = grad_w(d, r) * ir;
-      own += g;
-      sq += dot(g, g);
+      own += 2.0 * grad_w(d, r) * ir;
     }
   }
   let fl = fill_glass(xi);   // bodies change alpha little; their fill enters the error and the push
@@ -725,7 +817,13 @@ fn k_df_prepare(@builtin(global_invocation_id) gid: vec3u) {
 fn k_df_warm(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= N()) { return; }
-  F[U.hf.w + i] = U.df.x * kap_sum(i);
+  var k = U.df.x * kap_sum(i);
+  if (U.df2.y > 0.0) {
+    let dens = F[U.fo.y + i];
+    if (dens < U.df2.z || (MODE == 1u && dens < U.df.y)) { k = 0.0; }
+    if (dens <= U.hf3.w) { k = min(k, 0.0); }
+  }
+  F[U.hf.w + i] = k;
   set_kap_sum(i, 0.0);
 }
 
@@ -740,14 +838,24 @@ fn k_df_rate(@builtin(global_invocation_id) gid: vec3u) {
   let cnt = I[U.io.z + i];
   let inv_h = U.ph1.y;
   let hsq = U.ph7.x;
+  let mi = mirror_of(xi);
   var rate = 0.0;
   for (var k = 0u; k < cnt; k++) {
     let j = I[U.io.w + k * n + i];
-    let d = xi - PS[ps(S_X, j)].xyz;
-    let r2 = dot(d, d);
-    if (r2 < hsq) {
-      rate += dot(grad_w(d, sqrt(r2 + 1e-30)), vi - PS[ps(S_V, j)].xyz);
+    let xj = PS[ps(S_X, j)].xyz;
+    let vj = PS[ps(S_V, j)].xyz;
+    for (var S = 0u; S < 8u; S++) {   // the neighbour and its images (v' = R v)
+      if (S > 0u && (mi.mask == 0u || !uses(S, mi))) { continue; }
+      let d = xi - reflected(xj, S, mi.P);
+      let r2 = dot(d, d);
+      if (r2 < hsq) { rate += dot(grad_w(d, sqrt(r2 + 1e-30)), vi - rsign(S) * vj); }
     }
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u; S++) {
+    if (!uses(S, mi)) { continue; }
+    let d = xi - reflected(xi, S, mi.P);
+    let r2 = dot(d, d);
+    if (r2 < hsq) { rate += dot(grad_w(d, sqrt(r2 + 1e-30)), vi - rsign(S) * vi); }
   }
   rate *= U.ph2.y;
   let fp = fill_parts(xi);
@@ -759,8 +867,17 @@ fn k_df_rate(@builtin(global_invocation_id) gid: vec3u) {
   var err = U.ph0.y * rate;
   if (MODE == 0u) { err += dens - 1.0; }
   else if (dens < U.df.y) { err = 0.0; }
-  // one-sided (only compression is corrected) except inside the bulk (density above U.hf3.w), where expansion is
-  // corrected too
+  if (U.df2.y > 0.0) {
+    // projected Jacobi on the running total (warm start included): the multiplier is one-sided (kappa <= 0) except
+    // inside the bulk, so excess warm-start pressure is released when the error turns negative
+    let total = kap_sum(i);
+    var k = total - U.ph2.w * err * F[U.fo.x + i];
+    if (MODE == 1u && dens < U.df.y) { k = 0.0; }
+    if (dens <= U.hf3.w) { k = min(k, 0.0); }
+    F[U.hf.w + i] = k - total;
+    return;
+  }
+  // clamped increments: one-sided (only compression is corrected) except inside the bulk (density above U.hf3.w)
   if (dens <= U.hf3.w) { err = max(err, 0.0); }
   F[U.hf.w + i] = -U.ph2.w * err * F[U.fo.x + i];
 }
@@ -776,14 +893,25 @@ fn k_df_apply(@builtin(global_invocation_id) gid: vec3u) {
   let cnt = I[U.io.z + i];
   let inv_h = U.ph1.y;
   let hsq = U.ph7.x;
+  let mi = mirror_of(xi);
   var dp = vec3f(0.0);
   for (var k = 0u; k < cnt; k++) {
     let j = I[U.io.w + k * n + i];
     let kj = F[U.hf.w + j];
     if (ki == 0.0 && kj == 0.0) { continue; }
-    let d = xi - PS[ps(S_X, j)].xyz;
+    let xj = PS[ps(S_X, j)].xyz;
+    for (var S = 0u; S < 8u; S++) {
+      if (S > 0u && (mi.mask == 0u || !uses(S, mi))) { continue; }
+      let d = xi - reflected(xj, S, mi.P);
+      let r2 = dot(d, d);
+      if (r2 < hsq) { dp += (ki + kj) * grad_w(d, sqrt(r2 + 1e-30)); }
+    }
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u && ki != 0.0; S++) {
+    if (!uses(S, mi)) { continue; }
+    let d = xi - reflected(xi, S, mi.P);
     let r2 = dot(d, d);
-    if (r2 < hsq) { dp += (ki + kj) * grad_w(d, sqrt(r2 + 1e-30)); }
+    if (r2 < hsq) { dp += 2.0 * ki * grad_w(d, sqrt(r2 + 1e-30)); }
   }
   dp *= U.ph2.y;
   if (ki != 0.0) {
@@ -836,9 +964,20 @@ fn k_measure_dens(@builtin(global_invocation_id) gid: vec3u) {
   if (i >= n) { return; }
   let xi = PS[ps(S_X, i)].xyz;
   let cnt = I[U.io.z + i];
+  let mi = mirror_of(xi);
   var sum = 1.0;
   for (var k = 0u; k < cnt; k++) {
-    let d = xi - PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    let xj = PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    for (var S = 0u; S < 8u; S++) {
+      if (S > 0u && (mi.mask == 0u || !uses(S, mi))) { continue; }
+      let d = xi - reflected(xj, S, mi.P);
+      let r2 = dot(d, d);
+      if (r2 < U.ph7.x) { sum += shape(sqrt(r2) * U.ph1.y); }
+    }
+  }
+  for (var S = 1u; S < 8u && mi.mask != 0u; S++) {
+    if (!uses(S, mi)) { continue; }
+    let d = xi - reflected(xi, S, mi.P);
     let r2 = dot(d, d);
     if (r2 < U.ph7.x) { sum += shape(sqrt(r2) * U.ph1.y); }
   }
