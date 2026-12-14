@@ -4,7 +4,7 @@
 // The default "model" is the classical PBF reference (PBFEngine, shaders/pbf.wgsl): working water to compare against.
 // URL parameters (all optional): model, k, j, n (particles), scene, limit=1, damp=1, f16=1 (fluid_f16.wgsl), sg=0;
 // for PBF: sub (substeps), it (constraint iterations), vort (vorticity confinement eps).
-import { FluidEngine, PBFEngine, loadPBFSource, loadShaderSources, loadWeights } from "./fluid.js";
+import { FluidEngine, PBFEngine, PBF_EX_NB, PBF_NB_FIELDS, loadPBFSource, loadShaderSources, loadWeights } from "./fluid.js";
 
 const HZ = 60;
 const BUDGET_MS = 4.0;
@@ -378,7 +378,8 @@ async function main() {
   const timer = gpu.timestamps ? new StepTimer(device) : null;
   const nets = {};
   let engine = null, building = null, samples = [], steps = 0, spray = NaN, energy = NaN, meanY = NaN, vmax = NaN, statsBusy = false;
-  const statsBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  let nb = null;   // PBF neighbour counters (fluid.js PBF_NB_FIELDS)
+  const statsBuf = device.createBuffer({ size: 4 * (PBF_EX_NB + 8), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
 
   const pbfOpts = () => ({ substeps: st.sub, iterations: st.it, vorticity: st.vort });
   async function rebuild() {
@@ -402,7 +403,7 @@ async function main() {
     document.querySelector(".stats").classList.toggle("right", st.scene === "wave");   // keep the paddle in view
     renderer.time = 0;
     renderer.attach(engine);
-    samples = []; steps = 0; spray = NaN; energy = NaN; meanY = NaN; vmax = NaN;
+    samples = []; steps = 0; spray = NaN; energy = NaN; meanY = NaN; vmax = NaN; nb = null;
     building = null;
     $("status").textContent = "";
     console.info(`engine ready: ${engine.n} particles, ${(performance.now() - t0).toFixed(0)} ms to build, f16 ${engine.useF16}, subgroups ${gpu.useSG}`);
@@ -509,14 +510,17 @@ async function main() {
       steps++;
       renderer.time = steps / HZ;
       if (steps % 10 === 0 && !statsBusy) {
-        enc.copyBufferToBuffer(engine.bufs.F, 4 * engine.fo.ex, statsBuf, 0, 32);
+        enc.copyBufferToBuffer(engine.bufs.F, 4 * engine.fo.ex, statsBuf, 0, cls ? 4 * (PBF_EX_NB + 8) : 32);
         statsBusy = true;
         const eng = engine;
         queueMicrotask(() => statsBuf.mapAsync(GPUMapMode.READ).then(() => {
           const v = new Float32Array(statsBuf.getMappedRange().slice(0));
           statsBuf.unmap();
           statsBusy = false;
-          if (eng === engine) { spray = v[4]; energy = v[2] + 9.81 * v[3]; meanY = v[3]; vmax = eng instanceof PBFEngine ? v[5] : NaN; }
+          if (eng === engine) {
+            spray = v[4]; energy = v[2] + 9.81 * v[3]; meanY = v[3]; vmax = eng instanceof PBFEngine ? v[5] : NaN;
+            nb = eng instanceof PBFEngine ? Object.fromEntries(PBF_NB_FIELDS.map((k, i) => [k, v[PBF_EX_NB + i]])) : null;
+          }
         }).catch(() => { statsBusy = false; }));
       }
     }
@@ -546,9 +550,10 @@ async function main() {
     $("s-fps").textContent = fps.toFixed(0);
     $("s-t").textContent = `${(steps / HZ).toFixed(1)} s`;
     $("s-stab").textContent = cls ? "none needed" : [st.limit && "limiter", st.damp && "damping"].filter(Boolean).join(" + ") || "off";
+    $("s-nb").textContent = cls && nb ? `${nb.max} / ${engine.maxn} · over ${nb.overflow} · stale ${nb.stale}` : "–";
     window.__demo = { ms_median: med, ms_min: Math.min(...samples), pct_budget: pct, fps, particles: engine.n, model: st.model,
       K: st.K, J: st.J, limit: st.limit, damp: st.damp, spray, energy, steps, scene: st.scene, f16: engine.useF16, subgroups: gpu.useSG, gpu: gpu.gpu,
-      substeps: st.sub, iterations: st.it, mean_y: meanY, vmax };
+      substeps: st.sub, iterations: st.it, mean_y: meanY, vmax, neighbours: nb };
   }
   $("gpu").textContent = gpu.gpu;
   requestAnimationFrame(frame);

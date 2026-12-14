@@ -469,7 +469,7 @@ export const PBF_KERNEL_RADIUS = 2.6;   // sim/fluid.py KERNEL_RADIUS
 export const PBF_WALL_FILL = [0.008884409426786843, -0.2763854905601634, 2.92397948204203, -14.100404969046,
   33.40704954635435, -38.52987592251899, 22.530915388542834, -5.470012466055275];   // sim/fluid.py WALL_FILL
 export const PBF_DEFAULTS = {
-  substeps: 4, iterations: 6,
+  substeps: 4, iterations: 6,   // substeps: 1, 2, 3, 4, 6 or 12 (the step counter ticks 1/720 s)
   omega: 0.8,          // under-relaxation of the Jacobi position update
   relaxation: 0.01,    // eps as a fraction of an interior particle's sum |grad C|^2 (sim/solver.py pbf_relaxation)
   scorr: 0.1, scorrDq: 0.2,   // artificial pressure: k in units of an interior particle's lambda per unit C, dq / h
@@ -477,8 +477,17 @@ export const PBF_DEFAULTS = {
   maxMove: 0.5,        // per-iteration move cap, spacings
   maxSpeed: 10.0,      // m/s
   gravity: 9.81,
+  // neighbours (PBF_AUDIT.md): skin delta in spacings (list radius and cell size h + delta; constructor only);
+  // rebuild "none" | "mid" (re-sort before iteration floor(I / 2)) | "gated" (re-sort at even iterations when a
+  // particle moved past delta / 2) | "every" (re-sort before every iteration: the reference); cellScan: no list, every
+  // particle scans its 3 x 3 cells
+  skin: 0.5, rebuild: "none", cellScan: false,
+  diag: false,         // audit diagnostics: "state" (XSPH energy, brute-force state after the frame) or "pairs" (also
+                       // brute-force neighbour checks before every lambda); slow, audit runs only (pbf_audit.js)
 };
-const PBF_SEG = 8, PBF_OBST = 4, PBF_EX = 16;
+const PBF_SEG = 8, PBF_OBST = 4, PBF_EX = 32, PBF_NB = 8, PBF_TICKS = 720;
+export const PBF_EX_NB = 16;   // F ex slot of the neighbour counters (pbf.wgsl EX_NB, NB_*)
+export const PBF_NB_FIELDS = ["max", "overflow", "dropped", "stale", "pending", "gate", "rebuilds", "maxAll"];
 
 export async function loadPBFSource(base = "shaders/") {
   return fetch(base + "pbf.wgsl").then((r) => r.text());
@@ -502,7 +511,10 @@ export class PBFEngine {
     const s = scene.spacing, tw = scene.tank_width;
     const h = (this.h = PBF_KERNEL_RADIUS * s);
     this.rho0 = latticeRestDensity(s, h);
-    this.obstacles = (scene.obstacles ?? []).slice(0, PBF_OBST);
+    this.obstacles = scene.obstacles ?? [];
+    if (this.obstacles.length > PBF_OBST) {
+      throw new Error(`PBFEngine supports at most ${PBF_OBST} obstacles, the scene has ${this.obstacles.length}`);
+    }
     let init = initialState(scene);
     if (this.obstacles.length) {   // drop lattice sites less than a spacing from a solid (sim/fluid.py _outside_obstacles)
       const xs = [], vs = [];
@@ -515,8 +527,9 @@ export class PBFEngine {
     }
     const n = (this.n = init.x.length / 2);
     this.maxn = 64;
+    this.skin = this.opts.skin;
     const height = 3 * Math.max(tw, Math.max(...scene.blocks.map((b) => b[1] + b[3])));
-    const gcell = h * 1.0001;
+    const gcell = (this.gcell = (h + this.skin * s) * 1.0001);
     this.gnx = Math.floor(tw / gcell) + 4; this.gny = Math.ceil(height / gcell) + 3;
     this.cells = this.gnx * this.gny;
     this.pwg = cdiv(n, 256);
@@ -527,12 +540,14 @@ export class PBFEngine {
     };
     const io = (this.io = {}), fo = (this.fo = {});
     this.iWords = take(io, [["cellof", n], ["rank", n], ["nbcnt", n], ["nb", this.maxn * n], ["gstart", this.cells],
-      ["gbsum", 4096]]);
-    this.fWords = take(fo, [["lambda", n], ["curl", n], ["part", 4 * this.pwg], ["ex", PBF_EX]]);
+      ["gbsum", 4096], ["step", 1]]);
+    this.fWords = take(fo, [["lambda", n], ["curl", n], ["part", 4 * this.pwg], ["ex", PBF_EX], ["diag", 8 * n],
+      ["dstate", 4 * n]]);
     const d = device, ST = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
     const buf = (size, usage = ST) => d.createBuffer({ size: Math.max(256, Math.ceil(size / 256) * 256), usage });
-    this.ubuf = buf(16 * 21, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-    this.bufs = { PS: buf(PBF_SEG * n * 8), I: buf(4 * this.iWords), A: buf(4 * this.cells), F: buf(4 * this.fWords) };
+    this.ubuf = buf(16 * 26, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    this.bufs = { PS: buf(PBF_SEG * n * 8), I: buf(4 * this.iWords), A: buf(4 * (this.cells + PBF_NB)),
+      F: buf(4 * this.fWords) };
     const C = GPUShaderStage.COMPUTE;
     this.bgl = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: { type: "uniform" } },
       ...[1, 2, 3, 4].map((binding) => ({ binding, visibility: C, buffer: { type: "storage" } }))] });
@@ -544,8 +559,12 @@ export class PBFEngine {
     this.loadState(init.x, init.v);
   }
 
-  // solver settings (any PBF_DEFAULTS key); rewrites the uniforms, takes effect on the next frame
+  // solver settings (any PBF_DEFAULTS key but skin); rewrites the uniforms, takes effect on the next frame
   setSolver(opts = {}) {
+    if (opts.skin !== undefined && opts.skin !== this.skin) throw new Error("PBFEngine: skin is set at construction");
+    if (opts.substeps !== undefined && (PBF_TICKS / 60) % opts.substeps !== 0) {
+      throw new Error(`PBFEngine: ${opts.substeps} substeps do not divide a frame into whole 1/${PBF_TICKS} s ticks`);
+    }
     Object.assign(this.opts, opts);
     const o = this.opts, s = this.scene.spacing, h = this.h, n = this.n;
     const dt = 1 / (60 * o.substeps);
@@ -560,19 +579,26 @@ export class PBFEngine {
       norm2 += g * g;
     }
     const shape = (q) => (1 - q) ** 4 * (1 + 4 * q);
-    const u = new Uint32Array(4 * 21), f = new Float32Array(u.buffer);
-    u.set([n, this.maxn, this.gnx, this.gny, this.cells, this.pwg, this.obstacles.length, 0,
-      this.io.cellof, this.io.rank, this.io.nbcnt, this.io.nb, this.io.gstart, this.io.gbsum, 0, 0,
-      this.fo.lambda, this.fo.curl, this.fo.part, this.fo.ex]);
-    f.set([h * 1.0001, dt, 1 / dt, o.gravity,
+    const rl = h + this.skin * s, stale = 0.5 * this.skin * s;
+    const flags = (o.diag ? 1 : 0) | (o.cellScan ? 2 : 0);
+    const u = new Uint32Array(4 * 26), f = new Float32Array(u.buffer);
+    u.set([n, this.maxn, this.gnx, this.gny, this.cells, this.pwg, this.obstacles.length, flags,
+      this.io.cellof, this.io.rank, this.io.nbcnt, this.io.nb, this.io.gstart, this.io.gbsum, this.io.step,
+      PBF_TICKS / (60 * o.substeps), this.fo.lambda, this.fo.curl, this.fo.part, this.fo.ex]);
+    f.set([this.gcell, dt, 1 / dt, o.gravity,
       h, 1 / h, Math.fround(h) * Math.fround(h), wC,
       gradC, 1 / this.rho0, o.relaxation * norm2, o.omega,
       this.scene.tank_width, 0.5 * s, o.maxMove * s, o.maxSpeed,
       o.xsph, o.vorticity, o.scorr / norm2, 1 / shape(o.scorrDq),
-      s, 1 / n, 0, 0, ...PBF_WALL_FILL], 20);
+      s, 1 / n, Math.fround(rl) * Math.fround(rl), stale * stale, ...PBF_WALL_FILL], 20);
+    u.set([this.fo.diag, this.fo.dstate, 0, 0], 84);
     this.obstacles.forEach((ob, i) => {
       const [cx, cy, hw, hh, ang = 0, dx = 0, period = 0, phase = 0] = ob;
       f.set([cx, cy, hw, hh, ang, dx, period, phase], 52 + 8 * i);
+      if (period > 0) {   // sway cycles per tick, and per 65536 ticks mod 1 (pbf.wgsl sway_phase)
+        const perTick = 1 / (PBF_TICKS * period), hi = 65536 * perTick;
+        f.set([hi - Math.floor(hi), perTick], 88 + 4 * i);
+      }
     });
     this.device.queue.writeBuffer(this.ubuf, 0, u);
   }
@@ -581,34 +607,58 @@ export class PBFEngine {
     const info = await this.module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === "error");
     if (errors.length) throw new Error(errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("\n"));
-    const list = { poke: "k_poke", clear: "k_clear_cells", predict: "k_predict", scan: "k_scan_blocks", top: "k_scan_top",
-      scatter: "k_scatter", unscratch: "k_unscratch", neighbours: "k_neighbours", curl: "k_curl", viscous: "k_viscous",
-      commit_v: "k_commit_v", stats_part: "k_stats_part", stats_total: "k_stats_total" };
-    for (const c of [2, 3]) Object.assign(list, { [`lambda${c}`]: ["k_lambda", c], [`delta${c}`]: ["k_delta", c], [`velocity${c}`]: ["k_velocity", c] });
+    // key: [entry point, override constants]
+    const list = { poke: ["k_poke"], clear: ["k_clear_cells", { MODE: 0 }], predict: ["k_predict"],
+      scan: ["k_scan_blocks", { MODE: 0 }], top: ["k_scan_top", { MODE: 0 }], scatter: ["k_scatter", { CUR: 2, MODE: 0 }],
+      unscratch: ["k_unscratch", { MODE: 0 }], neighbours: ["k_neighbours", { MODE: 0 }], curl: ["k_curl"],
+      viscous: ["k_viscous"], commit_v: ["k_commit_v"], stats_part: ["k_stats_part"], stats_total: ["k_stats_total"],
+      gate: ["k_gate"], clear_r: ["k_clear_cells", { MODE: 1 }], diag_state: ["k_diag_state"] };
+    for (const c of [2, 3]) {
+      Object.assign(list, { [`lambda${c}`]: ["k_lambda", { CUR: c }], [`delta${c}`]: ["k_delta", { CUR: c }],
+        [`velocity${c}`]: ["k_velocity", { CUR: c }], [`recount${c}`]: ["k_recount", { CUR: c, MODE: 1 }],
+        [`scatter_r${c}`]: ["k_scatter", { CUR: c, MODE: 1 }], [`diag_pairs${c}`]: ["k_diag_pairs", { CUR: c }] });
+    }
+    for (const [key, entry] of [["clear", "k_clear_cells"], ["scan", "k_scan_blocks"], ["top", "k_scan_top"],
+      ["unscratch", "k_unscratch"], ["neighbours", "k_neighbours"]]) list[`${key}_g`] = [entry, { MODE: 2 }];
+    Object.assign(list, { recount_g: ["k_recount", { CUR: 2, MODE: 2 }], scatter_g: ["k_scatter", { CUR: 2, MODE: 2 }] });
     this.pipelines = {};
-    await Promise.all(Object.entries(list).map(([key, e]) => {
-      const [entryPoint, cur] = Array.isArray(e) ? e : [e, null];
-      return this.device.createComputePipelineAsync({ layout: this.pipelineLayout,
-        compute: { module: this.module, entryPoint, constants: cur === null ? {} : { CUR: cur } } })
-        .then((p) => { this.pipelines[key] = p; });
-    }));
+    await Promise.all(Object.entries(list).map(([key, [entryPoint, constants = {}]]) =>
+      this.device.createComputePipelineAsync({ layout: this.pipelineLayout,
+        compute: { module: this.module, entryPoint, constants } }).then((p) => { this.pipelines[key] = p; })));
     return this;
   }
 
-  // one 60 Hz frame: S substeps of predict, sort, neighbours, I constraint iterations, velocity, XSPH (+ vorticity)
+  // one 60 Hz frame: S substeps of predict, sort, neighbours, I constraint iterations (with the opts.rebuild
+  // re-sorts), velocity, XSPH (+ vorticity); diag adds the brute-force checks before each lambda and after the frame
   planFrame() {
-    const pw = this.pwg, o = this.opts;
+    const pw = this.pwg, o = this.opts, list = !o.cellScan;
+    const clearG = cdiv(this.cells, 256), scanG = cdiv(this.cells, 4096);
     const ops = [];
     for (let s = 0; s < o.substeps; s++) {
-      ops.push(["clear", cdiv(this.cells, 256)], ["predict", pw], ["scan", cdiv(this.cells, 4096)], ["top", 1],
-        ["scatter", pw], ["unscratch", pw], ["neighbours", pw]);
+      ops.push(["clear", clearG], ["predict", pw], ["scan", scanG], ["top", 1], ["scatter", pw], ["unscratch", pw]);
+      if (list) ops.push(["neighbours", pw]);
       let cur = 2;
-      for (let k = 0; k < o.iterations; k++) { ops.push([`lambda${cur}`, pw], [`delta${cur}`, pw]); cur = 5 - cur; }
+      for (let k = 0; k < o.iterations; k++) {
+        if (k > 0 && (o.rebuild === "every" || (o.rebuild === "mid" && k === o.iterations >> 1))) {
+          ops.push(["clear_r", clearG], [`recount${cur}`, pw], ["scan", scanG], ["top", 1], [`scatter_r${cur}`, pw],
+            ["unscratch", pw]);
+          if (list) ops.push(["neighbours", pw]);
+          cur = 2;
+        } else if (k > 0 && o.rebuild === "gated" && cur === 2) {
+          ops.push(["gate", 1], ["clear_g", clearG], ["recount_g", pw], ["scan_g", scanG], ["top_g", 1],
+            ["scatter_g", pw], ["unscratch_g", pw]);
+          if (list) ops.push(["neighbours_g", pw]);
+        }
+        if (o.diag === "pairs") ops.push([`diag_pairs${cur}`, pw]);
+        ops.push([`lambda${cur}`, pw], [`delta${cur}`, pw]);
+        cur = 5 - cur;
+      }
       ops.push([`velocity${cur}`, pw]);
       if (o.vorticity > 0) ops.push(["curl", pw]);
       ops.push(["viscous", pw], ["commit_v", pw]);
     }
     ops.push(["stats_part", pw], ["stats_total", 1]);
+    if (o.diag) ops.push(["diag_state", pw]);
     return [["pbf_frame", ops]];
   }
 
@@ -620,12 +670,15 @@ export class PBFEngine {
 
   encode(encoder, stages, timestampWrites) { FluidEngine.prototype.encode.call(this, encoder, stages, timestampWrites); }
 
-  // positions and velocities (cell order, not the initial order); resets the substep clock
+  // positions and velocities (cell order, not the initial order); resets the step counter, the neighbour counters
+  // and the diagnostics
   loadState(x, v) {
     const n = this.n, q = this.device.queue;
     q.writeBuffer(this.bufs.PS, 0, x);
     q.writeBuffer(this.bufs.PS, 8 * n, v);
-    q.writeBuffer(this.bufs.F, 4 * this.fo.ex, new Float32Array(PBF_EX));
+    q.writeBuffer(this.bufs.F, 4 * this.fo.ex, new Float32Array(PBF_EX + 12 * n));   // ex, diag, dstate are adjacent
+    q.writeBuffer(this.bufs.I, 4 * this.io.step, new Uint32Array(1));
+    q.writeBuffer(this.bufs.A, 4 * this.cells, new Int32Array(PBF_NB));
   }
 
   read(name, offset, size) { return FluidEngine.prototype.read.call(this, name, offset, size); }
