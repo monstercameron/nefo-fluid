@@ -26,6 +26,71 @@
 
 <div class="status"><b>Status.</b> This is a research log written up as a paper, not a peer-reviewed publication. Most experiments are <b>single-seed</b>; most timings were taken on a <b>shared, time-sliced laptop GPU</b>. Every number below is copied by script from the result files in <a href="../results/">results/</a> or quoted from the project logs (<code>DEVLOG.md</code>, <code>engine/ENGINE_LOG.md</code>, <code>webgpu/WEBGPU_LOG.md</code>), and each table says which. Two problems are <b>unsolved</b>: spray at low iteration counts and, more importantly, long-horizon energy injection (&ldquo;thrashing&rdquo;).</div>
 
+<section class="update" id="update-2026-12-14">
+<h2>Update, 14 December 2026: where the project stands</h2>
+<p>This section summarises the last research block. The full record is in <code>DEVLOG.md</code>, and the plan for the next block is in <a href="../NEXT_STEPS.md"><code>NEXT_STEPS.md</code></a>.</p>
+<p><b>Bottom line.</b> Classical solvers now meet the real-time water targets. The learned optimizer does not yet beat them at equal cost.</p>
+<ul>
+<li>The <a href="demo/tank3d_flip.html">3D fish tank</a> runs a classical MAC-grid FLIP/APIC solver at a steady 60&nbsp;fps in the browser. It passes almost every acceptance gate the two reviewers agreed.</li>
+<li>Tuned classical PBF passes the 2D water gates in 1.2&ndash;1.6&nbsp;ms at 10&nbsp;K particles.</li>
+<li>The best learned model is the first to keep a still pool calm, and it now runs on the PTX engine. It is not robust across seeds, and it over-damps waves.</li>
+</ul>
+
+<h3>Learned model: force features and the neighbourhood gate</h3>
+<p>Two changes produced the first calm still pool. The network now sees the force terms (gravity, pressure, wall and viscous forces as steps, plus a per-cell force balance). And a residual gate caps each particle's step by its neighbourhood's residual rather than its own. All runs: \(k_\text{water}=500\) (softer than water), 1,800 particles, 60&nbsp;Hz, \(K=5\) + 1 Jacobi; 10&nbsp;s energy bench; RMS speed in m/s. Source: <code>runs/fleet/*/energy.jsonl</code>.</p>
+<table class="data"><thead><tr><th>run (seed)</th><th>still pool</th><th>dam break</th><th>wave tank</th><th>U-tube</th><th>U-tube first crossing (exact 0.92&nbsp;s)</th></tr></thead><tbody>
+<tr><td>plain, no gate (317)</td><td class="over">0.62</td><td>0.44</td><td>1.09</td><td>1.01</td><td>7.15&nbsp;s</td></tr>
+<tr><td>plain + neighbourhood gate (317 / 911)</td><td class="over">0.46 / 0.46</td><td>0.43 / 0.43</td><td>0.92 / 1.10</td><td>0.97 / 1.00</td><td>0.98 / 1.05&nbsp;s</td></tr>
+<tr><td>basic forces, per-particle gate (317)</td><td>0.27</td><td>0.28</td><td>0.41</td><td>0.10</td><td>2.03&nbsp;s</td></tr>
+<tr><td>basic forces + neighbourhood gate (317 / 911)</td><td class="ok">0.043 / 0.052</td><td>0.14 / 0.19</td><td>0.42 / 0.38</td><td>0.14 / 0.06</td><td>1.43 / 1.50&nbsp;s</td></tr>
+<tr><td>full forces + neighbourhood gate (317 / 911 / 1203)</td><td><span class="ok">0.041 / 0.054</span> / <span class="over">0.28</span></td><td>0.15 / 0.06 / 0.29</td><td>0.40 / 0.32 / 0.46</td><td>0.08 / 0.05 / 0.21</td><td>1.18 / 1.35 / 1.50&nbsp;s</td></tr>
+</tbody></table>
+<ul>
+<li><b>Calm needs both changes.</b> Force inputs together with the neighbourhood gate are needed for a calm pool; either alone still churns.</li>
+<li><b>Not seed-robust.</b> The full-feature model passes the still-pool gate (&lt;&nbsp;0.1&nbsp;m/s) on 2 of 3 seeds; seed 1203 fails at 0.28&nbsp;m/s.</li>
+<li><b>Over-damped.</b> The U-tube crosses 28&ndash;63% late. On a gentle wave tank the mid-tank wave matches the exact solve (0.016&ndash;0.021 against 0.019&nbsp;m), but the first crest of a large wave is about 3&times; too small.</li>
+<li><b>Coverage.</b> The visual gallery against a reference is incomplete: the exact and Jacobi-300 reference cells did not finish (<code>results/candidates/ffC-full-nbhd/verdict.md</code>).</li>
+</ul>
+
+<h3>Learned model on the PTX engine</h3>
+<p>The engine now supports force features (basic and full), the residual gate with its neighbourhood mean, and history reset.</p>
+<ul>
+<li><b>Correctness.</b> One-iteration and 120-step rollout checks pass against PyTorch, and the older checkpoints are unchanged.</li>
+<li><b>Speed.</b> The best uncontended time was 1.1&nbsp;ms per step at 1,800 particles, \(K=5\) + 1 Jacobi; the PyTorch path takes about 4.4&nbsp;s.</li>
+<li><b>Contended timings.</b> Later timings on the shared laptop GPU gave 4&ndash;6&nbsp;ms at 1.8&nbsp;K, 10&nbsp;ms at 5&nbsp;K and 5.5&ndash;18&nbsp;ms at 10&nbsp;K. They need a clean re-measurement before any claim against the 4&nbsp;ms budget.</li>
+<li><b>Viewers.</b> The 2D viewer and the 3D slice pool (<code>pool3d/</code>) run the model live, at its own training stiffness. The pool, built from 16 crossing slices with 14&nbsp;K particles, runs at about half real time, because each slice is a separate engine.</li>
+</ul>
+
+<h3>Classical baselines, fixed and measured</h3>
+<ul>
+<li><b>PBF audit</b> (<code>webgpu/PBF_AUDIT.md</code>, <code>engine/pbf.cu</code>).
+  <ul>
+  <li>A neighbour-list skin bug dropped up to 9.3% of pairs at 10&nbsp;K particles.</li>
+  <li>After the fix, the cheapest configurations that pass every 2D gate cost 0.39 / 0.72 / 1.64&nbsp;ms (WGSL) at 1.8&nbsp;K / 5&nbsp;K / 10&nbsp;K. The CUDA port takes 1.14&ndash;1.24&nbsp;ms at 10&nbsp;K.</li>
+  </ul></li>
+<li><b>3D PBF tank.</b> It plateaus at an elastic floor of 40&ndash;55&nbsp;Pa and damps a slosh in 5&ndash;6&nbsp;s, against 40&ndash;90&nbsp;s for real water. We could not tune it to the target.</li>
+<li><b>3D FLIP/APIC tank</b> (<code>webgpu/shaders/flip3d.wgsl</code>).
+  <ul>
+  <li><b>Slosh:</b> period 1.38&ndash;1.40&nbsp;s (theory 1.39); decay time 39&ndash;67&nbsp;s at 20&nbsp;K and 50&nbsp;K particles; volume drift under 0.04% per minute; still pool 0.04&ndash;0.22&nbsp;mm/s.</li>
+  <li><b>Floating bodies:</b> drafts within 0.4&nbsp;mm of Archimedes; stone creep 0.1&nbsp;mm in 30&nbsp;s.</li>
+  <li><b>Splash:</b> a crater with 75&ndash;184 droplets.</li>
+  <li><b>Speed:</b> 4.3&nbsp;ms (20&nbsp;K) and 9.6&nbsp;ms (50&nbsp;K) p95 for simulation and rendering under stress; a steady 60&nbsp;fps in a visible window.</li>
+  <li><b>Borderline:</b> the 2&nbsp;cm slosh at 20&nbsp;K decays in 38.9&nbsp;s, against a 40&nbsp;s floor.</li>
+  </ul></li>
+</ul>
+
+<figure>
+<video src="media/tank3d-flip.mp4" poster="media/tank3d-flip-poster.jpg" controls muted loop playsinline preload="metadata" aria-label="A glass fish tank: a ball, a crate and a stone are dropped in, the water is poked and splashed"></video>
+<figcaption><b>Figure U1.</b> The 3D FLIP/APIC fish tank (classical solver, no learned model), 35&nbsp;K particles, recorded at a steady 60&nbsp;fps in a visible 1280&times;720 browser window (frame time 16.7&nbsp;ms mean, 16.9&nbsp;ms p95). It shows a ball, a crate and a stone, then pokes and a splash. The capture is of commit <code>31953d6</code>, before the round-12 fixes, so the splash is still the older upward jet and the floating bodies ride about 1&nbsp;cm high.</figcaption>
+</figure>
+<h3>Learned pieces inside classical solvers</h3>
+<ul>
+<li><b>Learned PBF warm start (&lambda; initialiser).</b> Step&nbsp;0 says no-go for training. At 5&nbsp;K, a classical warm start already leaves at most 12% headroom. At 10&nbsp;K the headroom is about 46%, but the only oracle bound tested fails the pool gate, and pointwise learned oracles run away in closed loop. Source: <code>results/lambda_init/step0-frontier.md</code>.</li>
+<li><b>Learned pressure solve for the FLIP tank</b> (draft, <code>review/flip-learned-poisson-design.md</code>). The PyTorch port matches the WGSL solver to float32 rounding. At the shipping grids the whole solve costs about 0.26&nbsp;ms per substep in the browser, limited by dispatch count, so a learned network has no room. On a 2&times; finer grid, SOR stalls; multigrid-preconditioned CG is the baseline to beat.</li>
+</ul>
+<p><b>Honest reading.</b> The learned optimizer has crossed one quality gate (the still pool) and runs fast enough on the engine. But it is over-damped, not seed-robust, and not yet faster than tuned classical solvers that already pass. The remaining opening is scale. At 100&nbsp;K&ndash;1&nbsp;M particles, or on finer grids, iterations dominate the frame, and that is where a learned step or warm start could pay.</p>
+</section>
+
 <section class="abstract">
 <h2>Abstract</h2>
 <p>We ask whether a learned optimizer in the style of NeDO <a href="#ref-nedo">[1]</a> can make implicit-Euler particle fluids cheap enough for games, where the fluid gets about 4&nbsp;ms of a 16.7&nbsp;ms frame. Each time step of a 2D smoothed-particle fluid is written as the minimization of an incremental potential: inertia, a one-sided incompressibility penalty on a Wendland&nbsp;C2 density, a wall-fill term calibrated against the discrete lattice, viscosity and soft walls. A graph network of 0.38&ndash;0.48&nbsp;M parameters, with kernel-weighted message passing and two or three coarse grid levels, proposes \(K\) updates per step. It is trained self-supervised on the energy after one update, with no simulation data.</p>
@@ -36,6 +101,7 @@
 
 <nav class="toc" aria-label="Contents">
 <ol>
+<li><a href="#update-2026-12-14">Update, 14 December 2026</a></li>
 <li><a href="#intro">Introduction</a></li>
 <li><a href="#background">Background</a></li>
 <li><a href="#method">Method</a></li>

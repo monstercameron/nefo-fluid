@@ -57,6 +57,7 @@ CONFIG = {
     "diss_weight": 0.0,
     "norm_floor": 0.0,
     "preconditioned": False,
+    "force_features": "",             # --force-features basic|full: force terms as steps, state, cell balance
     "variety": False,
     "variety_gallery": 0.35,          # --variety: chance of a gallery scene (scenarios.BUILDERS, rescaled / mirrored)
     "variety_disturbed": 0.3,         # --variety: chance an episode gets mid-episode pokes / kicks / drops
@@ -378,6 +379,9 @@ def main():
     parser.add_argument("--hz", default="", help="time-step range in Hz, e.g. 60,200 (default 100,400)")
     parser.add_argument("--budgets", default="", help="iteration budgets, e.g. 3,5,8 (default 5,10,20)")
     parser.add_argument("--lr", type=float, default=CONFIG["lr"], help="peak learning rate")
+    parser.add_argument("--batch-size", type=int, default=CONFIG["batch_size"],
+                        help="episodes per step; above 8 the pool grows to 2x and the peak LR scales by sqrt(B/8)")
+    parser.add_argument("--bf16", action="store_true", help="BF16 autocast on the network only (energy stays fp32)")
     parser.add_argument("--max-particles", type=int, default=CONFIG["max_particles"])
     parser.add_argument("--seed", type=int, default=CONFIG["seed"])
     parser.add_argument("--terminal-weight", type=float, default=1.0,
@@ -404,6 +408,10 @@ def main():
                         help="--unroll-step: divide by E_norm = max(|E(x_0)|, F n) instead of NormalizeSegments")
     parser.add_argument("--preconditioned", action="store_true",
                         help="Gemini's fixed-point head dx = (0.1 + 1.9 sigmoid(a)) p + pbar tanh(dir), p = -g/D")
+    parser.add_argument("--force-features", nargs="?", const="full", default="", choices=("basic", "full"),
+                        help="also feed every force term as a step in spacings, particle state and coarse-cell force "
+                             "balance; full adds compliance, dimensionless groups and the density rate (needs "
+                             "--residual-gate or --preconditioned)")
     parser.add_argument("--variety", action="store_true",
                         help="gallery geometry, mid-episode disturbances, viscosity 0.1-100/s, oil/honey masses")
     parser.add_argument("--mode-prob", type=float, default=0.0, metavar="P",
@@ -415,13 +423,15 @@ def main():
         parser.error("--diss-weight and --norm-floor need --unroll-step")
     if args.mode_prob and not args.variety:
         parser.error("--mode-prob needs --variety")
+    if args.force_features and not (args.residual_gate or args.preconditioned):
+        parser.error("--force-features needs --residual-gate or --preconditioned (zero force must mean zero move)")
     if args.variety and args.scenarios:
         parser.error("--variety samples its own obstacles and materials; it does not combine with --scenarios")
     if args.unroll_step and args.terminal_work_loss:
         parser.error("--terminal-work-loss is for the one-iteration loss (not with --unroll-step)")
     for key in ("terminal_weight", "train_jacobi", "reset_history", "residual_gate", "gate_neighborhood",
                 "terminal_work_loss", "unroll_step", "diss_weight", "norm_floor", "preconditioned", "variety",
-                "k_water", "mode_prob"):
+                "k_water", "mode_prob", "force_features"):
         CONFIG[key] = getattr(args, key)
     CONFIG["scenarios"] = [v for v in args.scenarios.split(",") if v]
     unknown = set(CONFIG["scenarios"]) - {"obstacles", "mass"}
@@ -429,7 +439,10 @@ def main():
         parser.error(f"--scenarios: unknown {sorted(unknown)} (obstacles, mass)")
     CONFIG["scenario_probability"] = args.scenario_probability
     CONFIG["steps"] = args.steps
-    CONFIG["lr"] = args.lr
+    CONFIG["lr"] = args.lr * math.sqrt(max(args.batch_size, 8) / 8)
+    CONFIG["batch_size"] = args.batch_size
+    CONFIG["pool_size"] = max(CONFIG["pool_size"], 2 * args.batch_size)
+    CONFIG["bf16"] = args.bf16
     CONFIG["max_particles"] = args.max_particles
     CONFIG["seed"] = args.seed
     while args.horizons_max and CONFIG["horizons"][-1] * 2 <= args.horizons_max:
@@ -443,13 +456,17 @@ def main():
     levels = [float(v) for v in args.levels.split(",") if v]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.set_num_threads(1)   # GPU run: host threads only fight other jobs on the box (Gemini round 7)
     rng = random.Random(CONFIG["seed"])
     torch.manual_seed(CONFIG["seed"])
     network = LearnedOptimizer(width=args.width, depth=args.depth, weighted=args.weighted,
                                level_factors=levels, coarse_rounds=args.coarse_rounds,
                                reset_history=args.reset_history, residual_gate=args.residual_gate,
                                gate_neighborhood=args.gate_neighborhood,
-                               preconditioned=args.preconditioned).to(device).train()
+                               preconditioned=args.preconditioned,
+                               force_features=args.force_features).to(device).train()
+    network.bf16 = args.bf16
     network.normalize = not args.norm_floor
     if args.init:
         network.load_state_dict(torch.load(args.init, map_location=device)["network"])

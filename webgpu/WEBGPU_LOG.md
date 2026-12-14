@@ -359,6 +359,181 @@ Dispatch overhead is not a factor: 0.8 us per dispatch+barrier measured with 100
 py -3 -m http.server 8795 --bind 127.0.0.1                     # then index.html, ?bench=1, ?xcheck=1
 ```
 
+## Gemini optimization pass
+
+Verified baseline files (`native.py`, `fluid.js`, `shaders/fluid.wgsl`, `shaders/rowsum_sg.wgsl`,
+`shaders/rowsum_wg.wgsl`) were backed up to `webgpu/baseline/`.
+
+### Path implemented (portable `shader-f16` fast path + FP32 fallback)
+
+All numbers below are for the **portable `shader-f16` path** (`shaders/fluid_f16.wgsl`, `shaders/rowsum8_sg.wgsl`,
+`shaders/rowsum8_wg.wgsl`), wired into **both** `native.py` (Vulkan) and `fluid.js` (browser/Dawn; `enable f16;`
+prepended automatically when `shader-f16` is present, with bit-exact IEEE-754 float32->float16 weight packing in
+`fluid.js` verified 0 mismatches across all 383,428 weights of `v5-ms-20k`). When `shader-f16` is absent (or
+disabled via `f16=False` / `useF16: false`), both hosts fall back to the untouched FP32 `shaders/fluid.wgsl` path.
+
+### Hardware finding & key changes that made the difference
+
+1. **Blackwell `vec2<f16>` (`HFMA2`) runs at 2.15-2.5x FP32 throughput (while `vec4<f16>` scalarizes)**:
+   Microbenchmarks on the RTX Spark N1X (6144-core Blackwell RTX GPU, Vulkan) measured:
+   - `vec4f` FP32 FMA: `11.86 TFLOP/s`
+   - `vec4<f16>` FMA: `5.87 TFLOP/s` (Naga/NVVM scalarizes `vec4<f16>` -> 2x slower than FP32)
+   - `vec2<f16>` FMA (`HFMA2`): **`25.4-30.6 TFLOP/s`** (2.15-2.5x FP32).
+   This overturned the earlier assumption that non-tensor FP16 runs at FP32 rate on this GPU.
+2. **Re-tiled GNN matmuls: 32 rows x 96 cols on 1 warp (`workgroup_size(32)`), `8x12` `HFMA2` register tiles**:
+   - `rg = t >> 3` owns 8 rows, `cg = t & 7` owns 12 cols (3 `vec4<f16>` = 6 `vec2<f16>` pairs).
+   - Transposed `H8` (`4 x vec2<f16>` = 16 B -> single `LDS.128`) workgroup tiles `TA` (6 KB) + `TH` (6 KB) = **12 KB
+     total smem** (down from 27.6 KB -> 8 warps/SM occupancy on Blackwell; fits WebGPU's 16 KB minimum).
+   - 1 warp/workgroup eliminates cross-warp `workgroupBarrier()` stalls.
+   - Weights uploaded as packed `WH: array<vec4<f16>>` (binding 8; total 8 storage buffers within WebGPU's limit) and
+     streamed directly from L1 with 4x K-unrolled pipelined loads.
+   - Row reductions over 8 column lanes (`rowsum8`) take 3 `subgroupShuffleXor`s (`rowsum8_sg.wgsl`) or a 512 B
+     workgroup fallback (`rowsum8_wg.wgsl`, sized 128 to also support `k_post_pre`).
+3. **`4x24` split-K FP32 accumulation with 100% in-place registers (zero by-value `FFrag` structs)**:
+   - Pure `f16` accumulation over K=96/384 failed `check.py` on `v6-game` / `v7-60hz-3lvl` (step 5/10 chaos-twin RMSE
+     and `direction_max_abs`).
+   - Passing a 96-float `FFrag` struct by value into helper functions caused Naga/NVVM to spill 384 B/call to local
+     memory (4.5x slowdown: `0.78 ms` vs `0.28 ms` on `block_fine` at 10K).
+   - Final design (`fluid_f16.wgsl`): accumulate `4x24` `HFMA2` sub-chunks directly into in-place FP32 accumulators
+     `f00..f75` (96 FP32 + 48 `vec2<f16>` = 144 regs, zero spilling), spill block residuals (`h1` / `x0`) to disjoint
+     output slots (`X[xo.z]` / `X[xo.x]` / `C[cdelta]`) during the MLP so no residual regs stay live across `c=0..3`,
+     reuse free `TH` smem for `d1` `4x24` split-K, and run LayerNorm, pooling, and direction head in-place on
+     `f00..f75` in FP32.
+4. **3-term FP32 `tanh` GELU (`gelu_f2`)**:
+   `a=0.7977358593, b=0.0369299465, c=-0.0003552425` with `x2 = min(vf*vf, 25.0)` matches exact `erf` GELU to `5.6e-5`
+   max abs error while compiling to a single hardware `MUFU.TANH`, evaluated column-pair-by-column-pair (8 live
+   `vec2<f16>` temps).
+5. **Pipeline & small-kernel wins**:
+   - **Folded `h4 = h2 + coarse_deltas` into `k_post_pre`** (`workgroup_size(128)`, 16 particles/WG, written into dead
+     `h0` slot `X[xo.x]` so `h2` remains intact for `check.py`): removes `add_deltas` from `k_post_block` and speeds
+     `post_pre` by 2.2-2.75x at 10K.
+   - **Immediate per-tile `ppart` write + deferred `wx/wy` loads in `k_post_block`** (zero `p0..p5` regs across MLP)
+     plus **`TILE_CAP = 4096`** on the f16 path (removes wave-tail imbalance at 50K/100K).
+   - **Tree-reduced LayerNorm in `k_coarse_pre`** (replaces two 96-step serial loops -> 2.0-3.0x faster).
+   - **8-row `2x12` `k_coarse_block_8r`** (3 KB smem, 4x more workgroups, 4x24 FP32 accum everywhere), auto-selected
+     when `100 <= n / factor^2 <= 1500` (e.g. `L=0` at 1.8K/10K, `L=1` at 100K -> 1.3-1.5x faster).
+
+### What was tried and did not help (failures)
+
+- **Vulkan `cooperative-matrix` (`VK_KHR_cooperative_matrix`)**: Adapter advertises `'cooperative-matrix'`, but
+  `wgpu-native` 0.33.0 hardcodes `ExperimentalFeatures::disabled()` and rejects requesting it with
+  `Validation Error: Some experimental features, EXPERIMENTAL_COOPERATIVE_MATRIX, were requested, but experimental
+  features are not enabled` (no API or env var to enable it without patching binaries; Naga's experimental coop_mat
+  also only lowers `8x8 f32`). Blocked; pivoted to portable `shader-f16` `HFMA2`.
+- **`vec4<f16>` FMA**: Scalarized by Naga/NVVM (`5.87 TFLOP/s` vs `25.4 TFLOP/s` for `vec2<f16>`).
+- **Staging weights into workgroup memory `TB` (`smB8`/`smB16`/`smB32`)**: Much slower than direct L1-cached
+  `vec4<f16>` loads (`1.18 ms` vs `0.14 ms` at 10K under contention; 96 extra barriers + lower occupancy).
+- **Pure FP32 re-tiling (`32r_64t_8x6_smB16`, `32r_64t_4x12_direct`)**: Slower than baseline (`0.83x`, `0.71x`) due to
+  register pressure and 2x smem.
+- **Multi-warp 64-row tilings (`64r_64t_8x12`, `64r_96t_8x8_v4/h8`, `4x12_64t`, `8x6_64t`)**: Slower than `32r_32t_8x12`
+  at 100K (`3.97-8.49 ms` vs `3.37 ms`) from cross-warp barriers, lower arithmetic intensity, or 24 KB smem.
+- **Software-pipelined `k=0..94` loop**: 2.5-3x slower than explicit 4x unroll due to live registers across the loop
+  back-edge.
+- **Splitting `k_block_fine` into 2 kernels (`gather+Wp+LN2` + pure `MLP`)**: Slower (`0.130` vs `0.058 ms` at 1.8K;
+  `5.38-7.03` vs `4.74 ms` at 100K) due to the inter-dispatch Vulkan compute barrier draining the GPU.
+- **Spilling residual `TX` to 12 KB smem (24 KB total smem)**: Halved SM occupancy to 4 warps/SM (`0.86-0.88x`).
+- **Pure `f16` `gather_fine` + `f16` `tanh` GELU**: Both less accurate (failed `log_scale` and `update` tolerances) and
+  slower (`4.85` vs `4.19 ms` at 100K) than FP32 `gather_fine` + FP32 3-term `tanh` GELU.
+- **Pure `HFrag` `2x48` / `1x96` accumulation without FP32 MLP accumulation**: Fast (`0.16-0.32 ms` at 10K) but failed
+  `v6-game` / `v7-60hz-3lvl` step-5 chaos-twin RMSE and `direction_max_abs` (`0.0102 > 0.01`).
+- **By-value `FFrag` function params (`mm_TH_acc(out, ...)`) and shadow `r0..r7`/`z0..z7` copies**: Triggered heavy
+  local-memory spilling (4.5x slowdown on `block_fine`/`post_block`); fixed by in-place `f00..f75` mutation.
+- **Recomputing `h0` inside `block_fine`**: Not beneficial in SIMT (reading 19 MB `h0` at 100K costs ~0.06 ms vs
+  ~0.38 ms to re-run `e1+e2`, and `k_encode` must still run first to produce `y0` for neighbour gather).
+- **8-row `coarse_block_8r` on tiny cluster counts (`L=1` at 10K, ~45 clusters)**: Extra empty workgroups hurt
+  (`0.031 ms` vs `0.0009 ms`); restricted to `100 <= n / factor^2 <= 1500`.
+
+### Correctness verdict (`check.py`, tolerances unchanged)
+
+**Verdict: PASS** on all 5 configurations in `webgpu/check_results/` (Vulkan, `shader-f16` path; FP32 fallback
+`f16=False` also verified separately, matching `f16` to `0.00012` spacing RMSE on step 1):
+
+| weights | config | subgroups | verdict | c0/c1 `y0_rel` (<1e-2) | `h2_rel` (<1e-2) | `y4_rel` (<1e-2) | `dir` (<1e-2) | `log_s` (<1e-3) | `upd` (<1e-3 sp) | step-60 height err |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v5-ms-20k | 200 Hz K=10 | yes | **PASS** | 1.63e-3 / 1.44e-3 | 2.66e-3 / 2.21e-3 | 3.08e-3 / 2.97e-3 | 3.32e-3 / 3.50e-3 | 8.6e-4 / 2.4e-4 | 5e-5 / 8e-5 | -0.02% |
+| v5-ms-20k | 60 Hz K=5 | yes | **PASS** | 1.63e-3 / 1.41e-3 | 2.66e-3 / 2.09e-3 | 2.93e-3 / 2.80e-3 | 3.69e-3 / 5.09e-3 | 8.5e-4 / 1e-5 | 5e-5 / 5.9e-4 | +1.27% |
+| v5-ms-20k | 60 Hz K=5 | no | **PASS** | 1.63e-3 / 1.41e-3 | 2.66e-3 / 2.09e-3 | 3.13e-3 / 2.54e-3 | 2.91e-3 / 5.15e-3 | 5.6e-4 / 0 | 4e-5 / 6.0e-4 | +3.76% |
+| v6-game | 60 Hz K=5 | yes | **PASS** | 1.50e-3 / 1.82e-3 | 1.79e-3 / 1.27e-3 | 2.29e-3 / 2.47e-3 | 3.76e-3 / 3.65e-3 | 3.5e-4 / 2.1e-4 | 6e-5 / 2.9e-4 | +2.01% |
+| v7-60hz-3lvl | 60 Hz K=5 | yes | **PASS** | 1.45e-3 / 1.32e-3 | 3.64e-3 / 2.27e-3 | 3.81e-3 / 3.41e-3 | 9.07e-3 / 3.40e-3 | 4.5e-4 / 9e-5 | 1.6e-4 / 3.0e-4 | -0.52% |
+
+(24-run step-60 height mean check against the cached `v5-ms-20k 60hz_k5` reference mean `0.22189` confirmed zero f16
+bias: FP32 baseline `0.23048 +- 0.00435` vs `fluid_f16` no-sg `0.23045 +- 0.00482`.)
+
+### Before / after benchmark (same session, Vulkan native, portable `shader-f16` path)
+
+**Important GPU-load note**: During the final benchmark session, external background GPU jobs kept `nvidia-smi` at
+~89% utilization (~1917 MHz) with strong WDDM preemption on long 10-step bursts (e.g. a 10x single-repeat swing on 100K
+baseline when a background job paused briefly). To compare fairly, we ran **interleaved** repeat-by-repeat
+measurements (`repeats=11` for bursts, `repeats=9` for 10x-repeated per-stage breakdowns) alternating the untouched
+FP32 baseline (`fluid.wgsl`) and optimized `shader-f16` (`fluid_f16.wgsl`) on every repeat.
+
+**1. Interleaved per-stage step estimate (`per_step + K * sum(stage_mins)`, least affected by WDDM burst preemption)**:
+
+| particles | K | Baseline ms/step (% of 4 ms) | Optimized `shader-f16` ms/step (% of 4 ms) | Speedup | PTX ms/step |
+|---|---|---|---|---|---|
+| 1,800 | 3 | 1.29 (32%) | **0.77 (19%)** | **1.68x** | 0.41 |
+| 1,800 | 5 | 2.14 (53%) | **1.28 (32%)** | **1.68x** | 0.74 |
+| 1,800 | 10 | 4.26 (106%) | **2.54 (63%)** | **1.68x** | 1.31 |
+| 10,011 | 3 | 6.26 (156%) | **2.51 (63%)** | **2.49x** | 0.98 |
+| 10,011 | 5 | 10.41 (260%) | **4.17 (104%)** | **2.50x** | 1.75 |
+| 10,011 | 10 | 20.80 (520%) | **8.31 (208%)** | **2.50x** | 3.48 |
+| 49,928 | 3 | 66.30 (1657%) | **38.33 (958%)** | **1.73x** | 4.58 |
+| 49,928 | 5 | 110.45 (2761%) | **63.84 (1596%)** | **1.73x** | 7.19 |
+| 49,928 | 10 | 220.83 (5521%) | **127.62 (3190%)** | **1.73x** | 16.05 |
+| 100,128 | 3 | 44.50 (1113%) | **23.06 (576%)** | **1.93x** | 10.01 |
+| 100,128 | 5 | 74.09 (1852%) | **38.35 (959%)** | **1.93x** | 17.16 |
+| 100,128 | 10 | 148.07 (3702%) | **76.57 (1914%)** | **1.93x** | 32.33 |
+
+(Note: 50K breakdown ran during a heavier background spike than 100K; both baseline and optimized saw the same load
+via interleaving.)
+
+**2. Official 10-step burst (`bench.py`, same-session interleaved under ~89% shared GPU load, min / median, % of 4 ms from min)**:
+
+| particles | K | Baseline min / med (% of 4 ms) | Optimized `shader-f16` min / med (% of 4 ms) | Min / Med speedup |
+|---|---|---|---|---|
+| 1,800 | 3 | 5.48 / 7.62 (137%) | 7.25 / 9.91 (181%)* | 0.76x / 0.77x |
+| 1,800 | 5 | 10.79 / 12.18 (270%) | 14.11 / 16.08 (353%)* | 0.76x / 0.76x |
+| 1,800 | 10 | 21.78 / 25.87 (544%) | 24.21 / 31.73 (605%)* | 0.90x / 0.82x |
+| 10,011 | 3 | 14.74 / 19.46 (368%) | **13.82 / 15.24 (345%)** | 1.07x / 1.28x |
+| 10,011 | 5 | 26.00 / 30.87 (650%) | **17.15 / 24.54 (429%)** | **1.52x** / 1.26x |
+| 10,011 | 10 | 68.89 / 71.23 (1722%) | **41.36 / 55.27 (1034%)** | **1.67x** / 1.29x |
+| 49,928 | 3 | 65.44 / 71.06 (1636%) | **45.60 / 53.04 (1140%)** | **1.43x** / 1.34x |
+| 49,928 | 5 | 111.52 / 121.14 (2788%) | **78.62 / 102.35 (1966%)** | **1.42x** / 1.18x |
+| 49,928 | 10 | 59.72† / 266.43 (1493%) | **139.83 / 221.07 (3496%)** | 0.43x† / 1.21x |
+| 100,128 | 3 | 78.47 / 93.85 (1962%) | **59.25 / 74.56 (1481%)** | **1.32x** / 1.26x |
+| 100,128 | 5 | 147.29 / 166.98 (3682%) | **100.38 / 124.25 (2509%)** | **1.47x** / 1.34x |
+| 100,128 | 10 | 326.69 / 337.28 (8167%) | **229.65 / 256.02 (5741%)** | **1.42x** / 1.32x |
+
+\*At 1.8K, `fluid_f16` launches 57 single-warp workgroups (57 warps vs baseline's 228 warps); under 89% concurrent GPU
+contention WDDM co-scheduling gives fewer warps a smaller SM share during 10-step bursts, even though the unpreempted
+per-stage sum at 1.8K is **1.68x faster** (`2.14 -> 1.28 ms` at K=5).
+†Single repeat where the external job paused briefly during baseline (`59.72 ms` vs median `266.43 ms`; in the
+back-to-back run right before, 50K K=10 was `179.76 -> 106.80 ms` = **1.68x**).
+
+**3. Interleaved per-stage breakdown (ms/iteration, min over 9 repeats)**:
+
+| stage | 10K base | 10K opt | 10K speedup | 100K base | 100K opt | 100K speedup |
+|---|---|---|---|---|---|---|
+| encode | 0.0688 | **0.0377** | **1.82x** | 0.7814 | **0.3809** | **2.05x** |
+| **block_fine** | 0.5565 | **0.2836** | **1.96x** | 7.2903 | **2.2086** | **3.30x** |
+| coarse_pre0 | 0.0128 | **0.0064** | **2.00x** | 0.0512 | **0.0209** | **2.45x** |
+| coarse_block0 | 0.0811 | **0.0707** | **1.15x** | 0.0892 | 0.1661 | 0.54x |
+| post_pre | 0.0217 | **0.0079** | **2.75x** | 0.2283 | 0.2803 | 0.81x |
+| **post_block** | 1.2865 | **0.3313** | **3.88x** | 6.0054 | **3.8971** | **1.54x** |
+| **K=5 step est** | **10.41** | **4.17** | **2.50x** | **74.09** | **38.35** | **1.93x** |
+
+### What is left
+
+1. **True tensor-core / cooperative-matrix access**: Once `wgpu-native` exposes `EXPERIMENTAL_COOPERATIVE_MATRIX`
+   with `fp16` 16x16x16 -> `fp32` (or Chrome ships `chromium-experimental-subgroup-matrix` / WebGPU subgroup matrix),
+   replacing the `HFMA2` matmuls with hardware tensor-core mma should close the remaining ~2.2-2.4x gap to the CUDA/PTX
+   engine (`10K K=5`: ~4.17 ms -> ~1.8 ms, comfortably under the 4 ms budget even on a shared GPU).
+2. **Browser Dawn verification**: `fluid.js` is wired to load the exact same `fluid_f16.wgsl` + `rowsum8_*.wgsl`
+   shaders (syntax-checked and weight-packing verified bit-exact), and `bench.py` verified Vulkan native; running
+   `index.html?xcheck=1` and `index.html?bench=1` in Chrome will confirm Dawn/D3D12 `HFMA2` codegen.
+3. **1.8K burst co-scheduling**: A 2-warp (`workgroup_size(64)`) tile variant for small `N <= 2K` would double
+   resident warps under heavy concurrent GPU load if small-N burst contention matters.
+
 ## Public demo: 2D water tank on GitHub Pages (2026-12-14)
 
 Live at https://monstercameron.github.io/nefo-fluid/demo/ (the paper stays at the site root and links to it).

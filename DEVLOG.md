@@ -821,6 +821,51 @@ render looks and works like a real fish tank but in real time".
 - **Tank:** the 3D viewer shows it running in real time and reads as a glass fish tank: water that settles calmly,
   sloshes and carries waves when disturbed, and floats and sinks objects.
 
+### 2026-12-14: round 5 tooling, inference tests, and the round-6 training flags (agent: round-5 inference)
+- **Tooling.**
+  - `sim/energy_bench.py` is upgraded in place (old rows still parse). New measures:
+    - position-derived agitation;
+    - full stored energy H (kinetic + gravity + density/wall/interface potential) and its excess;
+    - energy removed per stabiliser, and the count of infeasible limiter steps;
+    - Phase A dam-break fidelity against the exact cache (front, surge, KE error, height RMSE);
+    - wave transmission (mid / near paddle amplitude and mid-tank level);
+    - U-tube crossing (first level crossing, overshoot, final difference).
+  - New bench options: `--limit com|fluct`, `--damp-rate`, `--variants plain|reset|gateC|gateCn`, gallery scenes in
+    `--scenes`, and `--k-water`.
+  - `sim/equilibrium.py` is new: the fixed-point test.
+- **Training flags in `sim/train.py`, all default off and all saved in train_config:**
+  - `--reset-history`, `--residual-gate C`, `--gate-neighborhood`, `--terminal-work-loss`;
+  - `--unroll-step`, `--diss-weight`, `--norm-floor`, `--preconditioned`;
+  - `--variety`, `--mode-prob P` (perturbed / tilted pools, wave tanks, U-tubes), `--k-water K` (R = K dt²/s²).
+  - `terminal_weight` and `train_jacobi` are now saved as well. The horizon caps add 1024: 2 and 2048: 2.
+- **Equilibrium test (laptop, approximate).** Results in results/round5-inference.md.
+  - Fact: a floor exists below eps = 1e-3. It is 0.0001-0.011 spacings per step, and resetting history/scale enlarges
+    it 3-25x.
+  - Fact: the floor sits below the 0.015-spacing exact floor of the 150-iteration relaxation, so it is not yet
+    attributable to the network.
+  - Hypothesis status: the "no fixed point" mechanism is real by construction (plain heads move 0.008-0.010 spacings at
+    g = 0; the gate and the preconditioned head give exactly 0). It is not confirmed as the boiling cause: the
+    near-rest motion is 100-1000x below the ~1 m/s boiling.
+  - The converged test is queued as r5-equilibrium.
+- **No clear Part 2 win.** Per the round-6 decision, gate, work-loss and preconditioned runs are held. Batch 6b is two
+  runs, b6-k500 and b6-k500-cr2, plus the round-5 inference jobs (r5-equilibrium, r5-grid-e5-k3/k5, r5-wave-ref).
+- The PTX engine does not support the new flags yet: `engine.supports()` returns True for them and must not.
+
+### Process rule (owner, 2026-12-14): every experiment gets peer review
+Both peers, Gemini 4 Neon (high) and GPT-6.3 Astra (high), review every experiment:
+- the design before money is spent;
+- the results after.
+
+Replies go in `review/`, and DEVLOG records what was accepted or rejected.
+
+The experiments now running were designed from round 6, so their design was reviewed:
+- the oracle coarse/fine split;
+- DFSPH/PBF + Galerkin;
+- the physical-k stiffness study;
+- the b6b runs (k-water, mode-prob).
+
+Round 7 sends their results to both peers as they land.
+
 ### 2026-12-14: public 2D water-tank demo on GitHub Pages (agent: webgpu demo)
 - **Live:** https://monstercameron.github.io/nefo-fluid/demo/. The paper stays at the root and links to the demo from
   §1 and §4.2.
@@ -844,6 +889,31 @@ render looks and works like a real fish tank but in real time".
   against 1.1 s for fp32.
 - Details are in `webgpu/WEBGPU_LOG.md`, "Public demo".
 
+### Process rule (owner, 2026-12-14): visual gate for every model release
+Every model or setting is watched in the live viewer on ALL scenarios before it is called better or shown:
+still pool, dam break, wave tank, U-tube, pipe, oil/water, sluice, weir, fountain, hourglass, honey, drop.
+For each, take screenshots while settling, mid-motion and after a poke, and write a per-scenario verdict table here.
+Numbers alone never pass a model.
+
+The owner judged e5-b35-long-j1 at K=50 + J1 + limiter (1,800 particles, wave tank) "still so bad".
+
+### 2026-12-14: force-aware features (owner: "get better training where the solver can see all the forces")
+**Finding:** the network's per-node input is only [g/rms(g), g_prev/rms(g), dx_prev/scale].
+- It sees the total gradient only, with every force summed together.
+- The per-scene RMS normalisation erases absolute magnitude, so a calm pool looks like a dam break.
+- It sees no compression, free surface, wall distance or velocity.
+- It sees no pooled, global force balance.
+
+**Planned:** a `--force-features` flag in train.py/optimizer.py (owned by the batch-6 infra agent):
+- each energy-gradient term separately, in absolute units (inertia, pressure, walls, viscosity);
+- particle state;
+- per-cell pooled force balance fed into the coarse levels.
+
+The design goes to both peers before any fleet spend.
+
+**Fleet:** the controller now runs 4 jobs per box (was 2). The exact-solver controls had filled 11 of 12 slots, and the
+GPUs were under-used (1.3 of 32 GB).
+
 ### 2026-12-14: classical PBF reference in the WebGPU demo (agent: classical water solver)
 - The demo's default is now "Classical PBF (reference)": Position Based Fluids in WGSL (`webgpu/shaders/pbf.wgsl`,
   `PBFEngine` in `webgpu/fluid.js`), with the learned scenes' tank, spacing, gravity, kernel and wall fill. The page
@@ -855,6 +925,137 @@ render looks and works like a real fish tank but in real time".
   dam-break front at 0.5 s is 1.57 m (exact about 1.51 m), with run-up, a returning wave and slosh; the U-tube
   overshoots and equalises by 5 s; a poke gives a crater and ripples that cross the pool. GPU time per frame:
   0.59 / 0.72 / 0.79 ms at 1.8K / 5K / 10K. Details: `webgpu/WEBGPU_LOG.md`, "Classical PBF reference in the demo".
+
+### 2026-12-14: classical PBF reference (WGSL), and round 7
+The classical PBF solver (webgpu/shaders/pbf.wgsl, commit 7045bb5) passes every check the learned models fail:
+- still pool ≤ 0.002 m/s;
+- compression 0.9–1.8%;
+- dam-break front 1.57 m at 0.5 s (exact 1.51);
+- the U-tube level within 1 mm by 5 s;
+- the wave tank carries waves.
+
+It runs at 0.59 / 0.72 / 0.79 ms per frame at 1.8K / 5K / 10K, against 4.4 / 7.3 / 11.7 ms for learned K5+J1.
+
+**Visual check (coordinator):** the dam-break return wave, the U-tube and the wave-tank screenshots read as water. It is
+now the default in the Pages demo.
+
+**Round 7** went to both peers (review/round7-prompt.md). It asks:
+- what role the learned approach still has;
+- a review of the force-features design;
+- how to speed up training;
+- how to make the 3D fish tank read as real;
+- whether the PBF comparison is fair.
+
+**Started:** a PBF stepper for viewer3d (the 3D fish tank) on its own port, 8822.
+- **07:40Z check:**
+  - b6-ood-baseline (OOD training, 60/120 Hz) lands on the same plateau: K5+J1 agitation 0.52 m/s, spray 3.9%; K3+J1
+    0.79 m/s. It fails the gate.
+  - stf-wave-k50 (e5-b3-long, K50+J1, softer water R=9 and 2.7): wave tank agitation 1.8 m/s, 8% spray. Softer water does
+    not rescue the learned step at K50.
+  - stf-exact-d (exact, R=2.7): pool 0.0025 m/s. The exact step stays calm with soft water too.
+  - The fleet is full (24/24 slots); spend $15.8.
+- **Round 7, Gemini (review/gemini-round7.md):**
+  - **Fish tank:** drive it with a real 3D PBF in WGSL at 35–50K particles (h ≈ 2.0–2.1s in 3D, not 2.6s), not coupled
+    2D slices.
+  - **Learned work:** the best bet is a learned λ/pressure warm-starter inside PBF/DFSPH. Spend at most about $3–5 to
+    close out the primal hybrid.
+  - **force-features:** don't spend on it as written. Fix the units (displacement in spacings, D_i shares), use
+    asinh(C/0.01), and do a single-pass term split. Forwarded to the infra agent.
+  - **Throughput:** CUDA MPS with 6–8 jobs per GPU, batch 32–64, BF16 on the GNN, sync removal.
+  - **PBF fairness:**
+    - PBF uses 240 Hz substeps, XSPH damping of about γ = 3.2/s, and s_corr, and is about 50× softer;
+    - bugs: zero neighbour margin, silent maxn = 64 truncation, the wall/obstacle pinch order, a single obstacle pass,
+      and compression that grows with N.
+  - **Fish-tank visual checklist (8 cues):** meniscus/TIR, a mirror-flat settle by 10 s, clarity and refraction,
+    caustics, isotropic ripples, energy-gated foam, buoyant objects, aquarium framing.
+- **Round 7, Astra (review/astra-round7.md), merged in review/round7-synthesis.md:**
+  - Agrees: PBF for production, and a tiny learned PBF pressure initialiser as the learned direction.
+  - Approves the force-feature ablation once modified.
+  - Adds the PBF audit list: a neighbour skin, overflow diagnostics, the XSPH × s_corr factorial, and the frontier
+    sweep.
+  - Adds an inference-only substep control for the learned checkpoints.
+- **07:56Z: acc-k3j0b (e5-b3-long, K3, no Jacobi, energy-stable acceptance modes).**
+  - Plain: 0.88–1.06 m/s.
+  - limiter / global / local / rglobal / rlocal: 0.001–0.03 m/s, spray ≤ 0.14%.
+  - All acceptance modes calm the water. Whether they also kill real motion (waves, the front, the U-tube) waits on
+    acc-waveb. Not a pass until then.
+- **08:01Z: acc-waveb (wave tank, 5K particles, e5-b3-long). The energy-stable acceptance modes kill the waves. FAIL.**
+  Wave peak-to-peak at the 0.8 m gauge, K5:
+
+  | mode | p2p at 0.8 m | inflation | agitation |
+  |---|---|---|---|
+  | plain | 0.087 m | 42% | 1.08 m/s |
+  | limiter | 0.013 m | — | — |
+  | global | 0.005 m | — | — |
+  | local | 0.013 m | — | — |
+
+  - The plain 0.087 m is mostly churn, not a clean wave.
+  - The calm modes leave the surface nearly flat 0.8 m from the paddle.
+  - Same at K10.
+  - Conclusion: per-step energy acceptance trades churn for dead water, like the limiter. It does not deliver "waves
+    travel".
+  - wave-b35-k5k10 (e5-b35-long-j1, plain): 1.0–1.3 m/s, 7–12% spray, 20–42% inflation.
+
+### 2026-12-14: energy-stable acceptance (sim/accept.py) and stiffness study (sim/accept_bench.py)
+- **Acceptance (Astra Version C):** H(x', v' = (x' - x_n)/dt) = KE + g y + U_density + U_walls + U_interface (solver.stored_energy)
+  must not exceed H_n + pose work + 1e-5 J/kg. If it does, backtrack the whole step to alpha in {0.75, 0.5, 0.25, 0}
+  ("global"), or do per-cell alpha passes with a global fallback ("local"), with an optional 2-iteration Jacobi repair
+  first. Positions and velocities stay consistent. Tables: results/accept/tables.md (raw: results/accept/raw/).
+- **e5-b3-long, J=0 (dam / pool / drop, 10 s): global acceptance settles without the limiter and keeps the solver's
+  own surge.**
+  - K3: agitation 0.021 / 0.001 / 0.004 m/s; 37-40 of 600 steps rejected; 1-2 fall back to alpha = 0.
+  - Dam front at 0.5 s: 0.78 m (plain 0.80, limiter + 0.99 damping 0.57, exact 1.51).
+  - p95 front at 1.0 s: 1.15 m (plain 1.27, limiter 0.86).
+  - K5 is similar: front 0.97 m (plain 0.96, limiter 0.70).
+  - The learned model's surge is itself far slower than the exact one; that gap is not the acceptance's.
+- **J=1 + acceptance freezes the water.** About 90% of steps fall back to alpha = 0, so it reads 0 m/s but is frozen.
+  - Measured on a small pool: the learned iterations lift the pool (+1.3e-3 J/kg of g y per step). The single Jacobi
+    finish (alpha 0.1) then turns that into density and wall-penalty energy, +0.05-0.07 J/kg per step.
+  - So the Jacobi finish raises H on almost every step.
+- **Local acceptance and Jacobi repair add little.** "local" falls back to global on about 95% of rejected steps.
+  Repair alone fixes fewer than 1% of rejected steps.
+- **Wave tank (5K): acceptance kills the waves.** Paddle-frequency amplitude at 0.8 m drops to 0.4-3.6 mm, against 3 cm
+  of churn plain.
+- **Stiffness study.** Ratios are given as base, then effective at 60 Hz (11.1x).
+  - The exact solve settles a small pool at every stiffness (0.002-0.008 m/s).
+  - At the default stiffness it injects H on a small dam break (0.71 J/kg at 3000/33,333; 0.19 at 1000/11,111) while
+    unconverged: max |D^-1 g| is 6.5-9 spacings after 1,000 iterations.
+  - At 300/3,333 and below it injects almost nothing (<= 0.017 J/kg) and the residual is under 1 spacing.
+  - Jacobi-30 pool: 1.38 / 1.30 / 1.19 / 0.60 / 0.10 m/s at base 3000 / 1000 / 300 / 100 / 30.
+  - e5-b3-long K5+J1 transfers only partly: pool 0.62 -> 0.43 m/s at 100, then fails at 9 and 2.7. Its dam front at
+    0.5 s gets faster as stiffness drops (1.08 -> 1.59 m).
+  - Wave tank in the torch path: every solver churns at 1.0-2.6 m/s at every stiffness (K5 / K10 / K50 and Jacobi-30).
+    Hypothesis: the paddle advances about 1 spacing per 60 Hz step at 5K particles and the hard clamp kicks the fluid
+    (H_injected 400-2400 J/kg on this scene).
+- **Cost (torch, shared 5090).** Global acceptance takes 3-4 ms per step at 1.8K and 5-6 ms at 10K (dense build_pairs),
+  against 85-190 ms for the torch solve. Most accepted steps need one H evaluation.
+- **08:08Z: the accept/stiffness agent finished (results/accept/tables.md). Coordinator verdict:**
+  - **Energy acceptance:** FAIL on waves. It calms J=0 and keeps the surge, but freezes J=1 (the Jacobi finish raises H
+    almost every step) and kills wave transmission.
+  - **The "exact gains energy" finding is mostly under-convergence of the stiff solve.** At base ≤ 300 the exact solve
+    injects ≤ 0.017 J/kg with residual < 1 spacing.
+  - **Softer water partly helps the learned model at inference:** K5+J1 pool goes 0.62 → 0.26 m/s at base 30, and the
+    dam front 1.08 → 1.59 m. Soft k needs retraining to pay off. The suggested floor is about base 100 at 1.8K, i.e.
+    a fixed physical k.
+  - **Open question:** the torch wave tank churns for every solver; the paddle advances about 1 spacing per step and is
+    hard-clamped. This conflicts with the PTX observation.
+  - These results go to both peers with the oracle and Galerkin results as round 8.
+- **08:25Z: viewer3d classical PBF stepper landed** (commit 6a503f6: engine/pbf.cu + pbf.py, one CUDA graph per frame).
+  - **Speed:** 0.55 / 0.60 / 0.69 ms median at 1.8K / 5K / 10K; real time at 5K and 10K.
+  - **Agent verdicts:** 13 of 14 scenarios pass:
+    - wave crests cross at about 2.1 m/s;
+    - the U-tube is level by 7 s;
+    - oil rises; honey slumps and stops;
+    - the fountain mushroom jet works.
+
+    Pipe is partial: the reservoir stalls with 15% left, and one corner is compressed.
+  - **Coordinator visual check of the agent screenshots:**
+    - the wave tank reads as water with a breaking crest on the beach;
+    - the fountain reads right (jet plus mushroom, both pools level);
+    - honey vs water reads right.
+  - **Remaining differences:** honey uses a PBF-only kinematic viscosity; oil scenes run without s_corr; bodies are
+    coupled once per frame.
+  - 8796 was restarted and set to classical PBF at 5,000 particles on the owner's U-tube scenario.
 
 ### 2026-12-14: real-time 3D fish tank in WebGPU (agent: 3D tank)
 - New standalone page `webgpu/tank3d.html` (+ `tank3d.js`, `shaders/pbf3d.wgsl`, `shaders/tank3d_render.wgsl`),
@@ -883,6 +1084,193 @@ render looks and works like a real fish tank but in real time".
 - **Still fake:** short waves damp within about 0.5 s and the whole-tank slosh within about 2 s. The damping does
   not change with omega, XSPH, s_corr, iterations, substeps or resolution. Splashes make a mound and brief foam but
   almost no free droplets.
+
+### 2026-12-14: force features, throughput flags, substeps; round-7 queue (agent: round-5 inference, continued)
+- **Correction to my entry above.** b6-k500 / b6-k500-cr2 and the r5 inference jobs were **not** queued. The
+  coordinator held them for the peer-review rule. Queued instead (both peers approved):
+  - r6a-k500 (the r6a close-out);
+  - the matched ablation ffA-plain / ffB-basic / ffC-full (all with --residual-gate 4, seed 317, k = 500);
+  - r7-sub1/2/4.
+- **Fixed during smoke:** `--unroll-step` failed backward because of an in-place write to the E_norm tensor that
+  earlier loss terms had read. It now uses host floats. All 10 round-5/6 flag smoke tests pass (finite loss, 200
+  steps).
+- **`--force-features basic|full`** (owner request; units reworked per Gemini round 7 §2, set split per Astra round 7
+  §2). Design: review/force-features-design.md.
+  - One forward/backward pass (each term on its own leaf) replaces the gradient pass. It was checked to fp32
+    against packed_energy, its gradient and gauss_newton_diagonal by runs/debug/r6_force_check.py.
+  - Requires --residual-gate or --preconditioned.
+  - The 200-step rel_decrease comparisons are within noise: ff+gate4 0.053 vs gate4 0.058.
+- **Throughput:**
+  - `--batch-size B` (pool 2B, LR × sqrt(B/8)) and `--bf16` (network-only autocast) were added; CUDA runs now
+    always use set_num_threads(1).
+  - On the shared laptop GPU, batch 32 gives 2.3× the episode-steps/s of batch 8. bf16 showed no gain. Neither is in
+    a queued run.
+- **Fact:** `IMMISCIBILITY = 0.0` in scenarios.py, so no gallery scene exercises the interface term.
+- **Round 8, Gemini (review/gemini-round8.md). Astra's first attempt failed in T3 and is being retried.**
+  - **3D over-damping:** the top suspect is the two-sided bulk constraint (bilateral 0.92), which `readOpts` never
+    exposed, so the sweep never turned it off. Next suspects: PBF lag (λ reset every substep), short h = 2.1s, large
+    surface eps, and heavy render blur.
+    - **Fix:** a one-sided quick test, then DFSPH with warm-started pressure. No vorticity confinement. Forwarded to
+      the 3D agent.
+  - **force-features ablation:** no fatal flaw.
+    - The pointwise residual gate caps the long-wave gains.
+    - Coarse pooling of u_t/m breaks cancellation across materials.
+    - Interface features are zero channels.
+    - Needs a second seed.
+  - **Learned λ initialiser:**
+    - a coarse-grid scalar network (P2G → small U-Net → G2P) once per substep, acting through J^T Λ;
+    - prototype it in 2D, and port to 3D only if it beats deterministic warm start plus Chebyshev by 25–40% at
+      matched quality.
+  - **Plan changes:**
+    - drop the acceptance approach;
+    - evaluate at k_water 500;
+    - **fix the torch wave-tank paddle bug** (every solver churns, H injection 305–4,290 J/kg) before judging r6a/ff on
+      the wave tank. Sent to the scenario agent.
+- **08:47Z:** 5 slots were idle, so I queued 4 jobs (approved by Gemini r8 and Astra r7):
+  - the second seed (911) of ffA/ffB/ffC;
+  - ffC-full with `--gate-neighborhood` (Gemini r8 caveat 1).
+
+## Weight forensics: why the learned stepper adds energy at rest (2026-12-14, CPU, sim/forensics/)
+
+Mechanistic inspection of e5-b3-long (and c3-2lvl), K5 + J1 at 60 Hz. No retraining. Results are in results/forensics/.
+
+**Measured**
+
+- **The weights are not the source of the drift.**
+  - The direction-head bias is 0.016, against a W·a RMS of 0.2–2.2.
+  - At a settled rest, g = 0 gives |dx| ≤ 1e-5 spacing.
+  - The round-5 "head bias" and "no fixed point at g = 0" claims are refuted for a settled history.
+- **The step size comes from a global open-loop log_scale schedule.**
+  - The controller runs +1 → −1 over the 5 iterations.
+  - |dx| / |D⁻¹g| is about 0.1, and the slope of log|dx| against log|D⁻¹g| is about 0.
+  - 12–21% of nodes step uphill.
+  - A fresh history overshoots by 60–100× on frame 0.
+- **Energy split per churn frame, against an exact L-BFGS counterfactual:**
+  - excess dH is +0.21 J/kg (97% of it is the Φ optimisation gap, i.e. stored U);
+  - excess dE_mech is +0.017.
+  - Injection concentrates at the floor (48% of the net residual work, 16% of particles), at 4-cell boundaries (22%)
+    and at walls (16%).
+- **Physics.**
+  - The cached exact dam reference is not converged (median residual 167 m/s²). Its gain comes from Gap_density of
+    −47.5 along unconverged steps.
+  - Hess U is non-convex even at rest (λmin −2.19/dt² at the free surface).
+  - But 6 float64 GN steps converged to 1e-2 m/s² (529-particle dam, 750-particle pool) all dissipate:
+    - dE_mech −0.008 to −0.012 per step;
+    - Gap_density > 0.
+  - The learned step from the same states raises pool E_mech by +0.0015 to +0.0022 and keeps 3–4× more compression.
+- **Astra's decomposition.** The learned error is coherent:
+  - K5 V_4s is 0.12–0.15 m/s against J_4s of 0.05–0.06;
+  - K50 still has V 0.07–0.10;
+  - Jacobi-30's error is mostly disordered.
+- **Patches at 10 s (pool / dam agitation, m/s):**
+
+  | patch | pool | dam |
+  |---|---|---|
+  | none | 0.62 | 0.56 |
+  | Armijo on Φ | 0.49 | 0.55 |
+  | per-node GN length clamp | 0.50 | 0.52 |
+  | drop uphill component | 0.65 | 0.59 |
+  | no Jacobi | 0.99 | 0.89 |
+  | 5 Jacobi | 1.09 | 1.06 |
+
+  No cheap patch gets near the exact stepper's 0.0025 m/s.
+
+**Hypotheses**
+
+- The roughly 0.4 s e-fold growth from rest is the stored-U release feeding back through history and the global scale.
+- Training on one-step Φ, with no per-node step length, is the root cause.
+- Fixes to try:
+  - a per-node GN-relative step length;
+  - a loss on post-finish dE_mech over multi-step rollouts;
+  - a coarse-weighted loss against x*.
+- **08:50Z: r7 substep control (Astra r7 §5.6), e5-b3-long, same physical k, 10 s.** REJECTED: substepping makes
+  it worse.
+
+  | Config | Pool agitation | Dam-break agitation | Wave-tank agitation | Pool injected (J/kg) |
+  |---|---|---|---|---|
+  | 1×K5+J1 | 0.75 m/s | 0.49 m/s | 1.06 m/s | 1.76 |
+  | 2×K2+J1 | 1.77 m/s | 1.58 m/s | 1.76 m/s | 6.64 |
+  | 4×K1+J1 | 2.02 m/s | 1.57 m/s | 1.80 m/s | 8.57 |
+
+  Each learned step injects energy roughly per application, so more steps means more injection. The coarse 60 Hz
+  step is not the cause of the churn; the per-step map is. This supports the round-7 pivot: learned work belongs
+  inside a classical solver (the λ initialiser), not as the step itself.
+- **Round 8, Astra (review/astra-round8.md). It agrees with Gemini and adds two concrete 3D bugs:**
+  - **(a) Wall fill:** the wall-fill table (tank3d.js:70) is non-monotonic: 14% at 0.5s, about 0 at 1.5s, 2.3% at
+    2.0s. That gives a spurious reversed-gradient pressure layer at the glass.
+  - **(b) Spray:** the spray threshold of 0.33 is below the self-density floor of 0.351 at h = 2.1s, so the HUD can
+    never count spray.
+
+  Both were forwarded to the 3D agent, with Astra's 2×2 factorial (wall fill × bilateral) and an envelope fit from
+  particle heights.
+  - **Learned λ / pressure warm start:** Astra targets 3D, with a pointwise width-24 MLP. Gemini prefers a 2D
+    coarse-grid prototype first. Both require at least 25% p95 sim ms saved against the best classical warm-start
+    control. Decide once the classical 3D pressure formulation is frozen.
+  - **Force features:** no fatal flaw. Full's Ċ is mostly −divergence away from walls. r6a isn't a gate-only
+    control; ffA is.
+  - **Stiffness:** soft k alone isn't enough, because K5+J1 at base 30 still compresses 6–7% at p99.
+  - Priority order is agreed:
+    1. fix the 3D wall fill and spray;
+    2. diagnose the slosh;
+    3. move to a velocity-level (DFSPH) solve if needed;
+    4. build the classical warm-start benchmark;
+    5. build the learned initialiser.
+- **PBF audit done (commit 2b9b481, `webgpu/PBF_AUDIT.md`).**
+  - **Neighbour skin bug confirmed.**
+    - Before the fix, 10K dropped up to 9.3% of pairs (U-tube) and 3.7% (dam break). The U-tube was then 4–5 frames late
+      and spray 11–19% higher.
+    - Skin 0.5s brings it to 1.3% at most, and matches the exact rebuild.
+    - Overflow never happened at a cap of 64.
+  - **Other fixes:**
+    - the multi-obstacle and wall pinch;
+    - paddle particles that were pushed into the floor;
+    - a u32 tick clock replacing the fp32 one.
+  - **XSPH × s_corr factorial:**
+    - stillness doesn't come from either one;
+    - s_corr prevents pairing, but costs about 10% of wave amplitude at 1.8K and doubles the dam spray;
+    - XSPH between 0 and 0.04 barely matters.
+  - **Frontier (WGSL, cheapest config that passes the gate):**
+
+    | Particles | Config | ms |
+    |---|---|---|
+    | 1.8K | 4×2 | 0.39 |
+    | 5K | 4×4 | 0.72 |
+    | 10K | 4×6 (only one that passes) | 1.64 |
+
+    - Compression roughly doubles per doubling of N, so 4×6 would cross 5% at around 17–20K.
+    - Under-iterated configs fail abruptly, with the pool boiling at 0.3–1.5 m/s.
+    - This is the cost wall a learned λ initialiser would have to beat.
+  - **The CUDA viewer stepper (engine/pbf.cu) still lacks the skin.** The audit agent is porting it.
+- 08:55Z queued ffA-plain-nbhd: the matched gate-only control for ffC-full-nbhd (Astra r8).
+- 09:00Z queued ffB-basic-nbhd (completes the A/B/C triple with the neighbourhood gate) and r6a-k500-s2 (seed 911).
+- 09:04Z queued ffA-plain-pre / ffC-full-pre: a matched pair using the preconditioned head instead of the residual gate.
+- 09:12Z queued ffA-plain-s3 / ffC-full-s3 (seed 1203): a third seed of the key arms.
+
+## Classical baselines and an offline Galerkin coarse correction (2026-12-14)
+
+New: `sim/baselines.py` (DFSPH, PBF, learned runner, shared scene metrics), `sim/coarse.py` + `sim/coarse_bench.py`
+(two-level Galerkin correction on the incremental potential). Tables, goal gate and notes: `results/baselines/tables.md`,
+`results/coarse/tables.md`; rows in each `rows.jsonl`.
+
+- **Measured: classical solvers pass waves and the U-tube; the learned stepper fails both at K5 and at K50.**
+  DFSPH (4 substeps) and PBF (2 x 120 Hz) carry waves at 0.70-0.83 mid/near, 1.14-1.24 m/s, and equalise the U-tube
+  to <= 5 mm. e5-b3-long + J1 at the scene stiffness: waves 0.46-0.47 with the level inflated 19-29%, U-tube 0.15-0.38 m
+  apart after 20 s, pool 0.6-1.0 m/s. K50 is no better than K5 there (its U-tube never crosses zero).
+- **Measured: at soft water (k = 500 m^2/s^2) K50 + J1 passes pool, waves, U-tube and compression.** Plain K3/K5 do not.
+- **Measured: classical gaps.** DFSPH at 2 substeps diverges (dam break at 1,800; most scenes at 5,000); its still pool
+  churns at 0.10-0.25 m/s without XSPH (0.06 with). PBF keeps the pool still but compresses (worst p99 C 0.26-6.3).
+  None passes the 5% compression gate with the learned code's C (wall fill included).
+- **Fixed: wave-tank DFSPH divergence.** A distance-0 clamp put floor particles on the paddle's bottom face, which
+  lies on the floor, and they leaked under it. Projecting to half a spacing fixed every variant.
+- **Measured: the coarse correction after learned iteration 1 destabilizes the learned stepper** even though the
+  coarse model is excellent there (alpha = 1 in 99%, Phi down ~70% per call). After the last learned iteration it is
+  stable. It needed an active-set margin, active-set passes and dropping weak nodes to hold its quadratic model.
+- **Measured: K3 + coarse + J1 does not reach K50 at the scene stiffness. At k = 500 it gets part way:** waves pass
+  (0.79, 1.26 m/s), U-tube 0.046 m apart against plain K3's 0.26 m, but the period is 4.95 s (K50: 1.97 s) and the
+  pool is still 0.28 m/s. At 5,000 particles the soft-water gain shrinks (waves 0.52 -> 0.59, U-tube 0.135 -> 0.065 m,
+  pool unchanged at 1.2 m/s, dam break compresses more). CUDA estimate (not built): 1.5-2.7 ms per frame at 10K.
+- **Hypotheses:** the learned iterations mis-handle iterates they were not trained on; the stiff-k learned stepper
+  locks (K50 included); the coarse step is weaker at stiff k through grad-div locking of the bilinear space.
 
 ## 2026-12-14: 3D tank slosh damping, root cause and fix (agent: 3D tank)
 
@@ -922,6 +1310,65 @@ render looks and works like a real fish tank but in real time".
   - Hypothesis for the remaining loss: Jacobi PBF's position projection is dissipative at this resolution
     (about 17 particles over the depth). The next step is a symmetric wall term (boundary particles or a mirrored
     pair force) inside DFSPH.
+- **09:30Z, 3D tank: after the clamp fix, τ is 5.5 s (from 2.0) and the period 1.29 s** (commit 57ff4af). Doubling
+  the wall push reached τ 23 s but heated the still pool to 80–240 mm/s.
+- **Round 9 (review/*round9.md), both peers: DON'T do Akinci with pressure mirroring.**
+  - wallMirror = 2 already is its smooth limit, and λ_b = λ_i breaks G = J^T, giving an oblique projection with
+    ‖P‖ > 1. That causes the heating and makes the 23 s untrustworthy.
+  - **Both found a DFSPH warm-start bug:** the incremental error is clamped instead of the running total, so excess
+    warm-start pressure can never be released.
+  - **Both recommend the exact method of images** on the 5 planar walls: reflected neighbours with the self-image
+    factor 2, summing before squaring, J^T exact, ΔE ≤ 0, no new neighbour list.
+  - **Astra:** a cheap steepened wall-profile test first. Also, "1.2% per substep" isn't the modal loss
+    (τ = 5.5 s is about 0.2% per substep), so measure cycle-averaged modal energy.
+  - **Gemini:** cheaper DFSPH configs after the fix, compressive-only XSPH, and remove s_corr (it gives an
+    unbalanced wall push).
+  - The 3D agent has been redirected to: the warm-start fix, then the β profile test, then images in DFSPH and PBF.
+- **Astra's causal oracle (§1).**
+  - Setup:
+    - l = 4s, about 750–900 particles, 1–1.2 s rollouts;
+    - the reference is re-solved every step with float32 L-BFGS (1000 iterations, median residual 30–100 m/s²);
+    - the float64 GN solve, at 350–1300 s per step, was too slow.
+  - Pool, from the churned state at 1 s. E_mech change over 1 s and agitation:
+
+    | solver | ΔE_mech (J/kg) | agitation (m/s) |
+    |---|---|---|
+    | base | +0.155 | 0.27 |
+    | exact | −0.012 | 0.21 |
+    | **fine replaced** | +0.066 | 0.22 |
+    | coarse replaced | +0.153 | 0.42 |
+
+  - U-tube, from t = 0:
+
+    | solver | arm levels | first crossing | peak throat flux |
+    |---|---|---|---|
+    | base | never cross | — | 0.002 |
+    | exact | cross | 0.92 s | 0.033 |
+    | **coarse replaced** | cross | 1.02 s | 0.028 |
+    | fine replaced | do not cross | — | 0.010 |
+
+  - Wave-tank gauge ranges at 0.5 / 0.8 / 1.1:
+
+    | solver | 0.5 | 0.8 | 1.1 |
+    |---|---|---|---|
+    | base | 0.087 | 0.072 | 0.059 |
+    | exact | 0.167 | 0.188 | 0.073 |
+    | coarse replaced | 0.115 | 0.091 | 0.057 |
+    | fine replaced | 0.110 | 0.087 | 0.046 |
+
+    Neither restores the waves alone.
+  - **Reading:** the churn is fine-scale and the lost bulk flow is coarse-scale. Per Astra's key, these are two separate
+    problems: the learned step damps coherent motion and injects disordered motion.
+  - Caveats: one seed, chaotic, and some reference steps have a large maximum residual (the paddle).
+- **09:35Z, forensics done** (commit above; the agent's own section is above).
+  - **No bias and no missing fixed point.** 97% of the energy excess is compression the unconverged learned step
+    leaves unsolved, which later becomes motion. A converged step from the same states loses energy every time.
+  - The pool churn is FINE-scale error. The lost U-tube and bulk flow is COARSE-scale error (coarse replacement
+    restores the U-tube crossing at 1.02 s against 0.92 s exact). Neither restores the waves.
+  - The best inference patches (Armijo, a Gauss–Newton length clamp) cut agitation by only about 20%; more Jacobi
+    makes it worse.
+  - This confirms the round-7/8 pivot: the learned primal step can't reach water quality cheaply. Use learned work as
+    a pressure initialiser inside a classical solver.
 
 ## 2026-12-14: 3D tank wall-boundary experiments, round 9 (agent: 3D tank)
 
@@ -966,6 +1413,56 @@ Measured at 20K particles: the slosh e-fold (tau) from the mode-1 envelope, and 
   | DFSPH images 2x(1+3) | 13.8 |
 
   Sim means are 7.9-8.5 ms.
+- **09:40Z, baselines + Galerkin coarse correction done** (results/baselines, results/coarse). REJECTED as a route
+  to the gate.
+  - K3+coarse+J1 doesn't carry waves or equalise the U-tube at default k.
+  - At k = 500 / 1.8K it helps the U-tube (0.046 m apart against 0.26 m for plain K3), but the pool still churns at
+    0.28 m/s, and the gain mostly disappears at 5K.
+  - K50 at k = 500 passes everything except the dam front, at 1.8 s per frame in torch.
+  - The torch classical baselines carry waves and the U-tube. All miss the 5% p99-compression gate in the learned
+    code's C metric, which includes the wall fill.
+  - The dam-front gate target (1.42 m) is the unconverged exact cache, which every wave-passing method beats, so the
+    gate should be re-based.
+- **09:50Z, 3D tank round-9 outcome** (commit da49703): the DFSPH warm-start fix and an optional mirror-image wall
+  landed. Defaults are unchanged: PBF with the fill table.
+  - Every energy-consistent wall gives τ 3.4–5.7 s, with the period 7% short of theory. Only heated configs reach
+    10 s.
+  - Coordinator visual check of the poke sequence: ripples are invisible in the render.
+  - **Next:** test the cold-lattice hypothesis (τ vs N, g(r), a shear test, kernel h) and make ripples visible
+    (specular, Fresnel, refraction).
+  - Round 10 is with the peers (review/round10-prompt.md).
+- **Round 10, Gemini (review/gemini-round10.md). Astra's first attempt failed partway and is being retried.**
+  - **Cold-lattice hypothesis: plausible**, as kernel-cage glassy shear stiffness at h = 2.1s. A G_eff of about 84 Pa
+    (about 6.6% of hydrostatic) gives the 7% short period. The Born C44 estimate from the h = 2.1s discretisation is
+    about 52 Pa.
+  - **Decisive tests:** an h/s sweep at fixed N (C2 at 2.1–3.2, cubic), an amplitude sweep with T(t), N at fixed h/s,
+    and a shear-rebound mode. Forwarded to the 3D agent.
+  - **Realistic τ:** about 4–8 s is near game PBF's ceiling at about 17 layers. Engineering SPH needs larger kernels,
+    converged pressure, particle shifting and H/s ≥ 30 for τ ≥ 10–20 s.
+  - **Ranked route:**
+    1. MAC-grid FLIP/APIC with a grid Poisson solve: τ 20–60 s, T 1.38 s, about 1.5–3 ms at 50K;
+    2. a heightfield SWE bulk plus particles for spray only;
+    3. a larger kernel plus particle shifting (too costly at 50K).
+  - **Ripples:** replace the atomicMax heightfield with a Shepard average of surface particles; add an analytic light-bar
+    specular (the 8° grazing view misses the bar); raise the camera pitch; optionally add a 2D ripple layer.
+    Forwarded.
+  - **Decision on FLIP/APIC waits for Astra.**
+- **09:58Z, FIRST LEARNED CANDIDATE: ffC-full-nbhd** (force features full, residual gate 4 with the neighbourhood gate,
+  k_water 500). Numbers only, not yet visually judged.
+
+  | Scene (K5+J1, 10 s, 1.8K) | Result | Earlier models |
+  |---|---|---|
+  | Still pool | agitation 0.041 m/s (PASSES < 0.1) | 0.5–0.6 |
+  | Dam break | 0.15 m/s, settles to e_rest | |
+  | U-tube | crosses at 1.18 s (exact about 0.92 s) | |
+  | Wave tank (violent stroke) | transmission 0.50 (gate 0.6) | |
+
+  - **Not yet known:**
+    - whether it is just over-damped;
+    - the matched control (ffA-plain at the same k), which separates the feature effect from soft-k;
+    - compression.
+  - Gallery clips on all 12+ scenarios, with the exact solver first, plus a harsh per-scene verdict, are being made
+    now. Under the visual-gate rule it isn't called better until those are judged.
 
 ## 2026-12-14: 3D tank, round 10: cold-lattice tests and surface ripples
 
@@ -1007,6 +1504,23 @@ Render (no change to the simulation):
 - An analytic glossy highlight of the light bar and the key light on the surface, a thin shelf light on the back
   panel (a horizontal edge for the grazing reflection), and a default camera pitch of 0.32 rad.
 - Options: `kernel` = "wendland" | "cubic" (URL `?kernel=cubic`).
+- **Round 10, Astra (review/astra-round10.md). It agrees with Gemini.**
+  - **Ideal-lattice shear curvature of C2:** +0.0375 at h = 2.10 (about 47 Pa against about 83 Pa needed for the
+    period error), +0.006 at 2.20, negative at 2.40. 2.10–2.20 have the same neighbour count, so it's a near-free
+    causal test. Cubic at 2.1 is negative.
+  - **Real layer count:** 15 at 20K, 21 at 50K. At the measured depth of 254.3 mm, T = 1.390 s.
+  - **Published decay:** Halldorsson 2026 measures rectangular-tank free decay with DFSPH < 1 s, IISPH about 1.6 s,
+    WCSPH about 3.1 s (84K particles), so heavy damping is common. Expect 4–8 s for game PBF; 10 s is a stretch.
+  - **Routes:**
+    1. the small C2 sweep;
+    2. MAC-grid FLIP (2–6 ms at 50K);
+    3. a DISPERSIVE heightfield. Plain SWE gives 1.266 s, the current wrong period.
+  - **Ripples:** add a reflected bright strip, replace the atomicMax reconstruction, amplify shading normals, raise
+    the camera pitch, use motion-aware temporal smoothing.
+  - **Decision (both peers rank FLIP top-2):**
+    - the PBF agent runs the C2 sweep, shear rebound and render fixes;
+    - a separate agent builds a MAC-grid FLIP/APIC tank in new files (tank3d_flip.*) in parallel;
+    - PBF stays as the benchmark and fallback.
 
 ### Round 10 addendum: Astra's C2 prestress sweep (20K, CAP 128)
 
@@ -1025,6 +1539,80 @@ projected onto the mode; G_eff = rho omega^2 / k^2 with k^2 = (2 pi / W)^2 + (pi
 The prestress term is real: G_eff halves from 2.10 to 2.20 and the slosh period moves 1.29 -> 1.34 s, as predicted.
 But it floors at about 40-55 Pa: at 2.40 and with cubic 2.1 (negative predicted curvature) the mode still reverses
 and oscillates, the slosh never reaches 1.39 s, and tau stays 5.2-5.4 s. A second, h-independent rigidity remains.
+- 10:05Z queued ffC-full-nbhd-s2 and ffA-plain-nbhd-s2: the second seed of the candidate and its control.
+- **10:10Z, 3D PBF round-10 tests** (commits 369cacc and 2469bed).
+  - **The C2 sweep confirms kernel prestress is real but only about half of it.**
+
+    | h | G_eff | T |
+    |---|---|---|
+    | 2.10 | 101 Pa | 1.29 s |
+    | 2.20 | about 41 Pa | 1.34 s |
+
+    G_eff floors at 40–55 Pa for every h and kernel; T never reaches 1.39 s, and τ stays at 5.2–5.4 s.
+  - **The water is crystalline:** g(r) peak 5–9 with a first minimum near 0, and it recrystallises within 10 s of
+    stirring. The shear rebound is elastic at small strain and yields at 100 mm/s. Large sloshes run at theory T and
+    shorten as they decay.
+  - **Conclusion:** there is a second, h-independent stiffness source (suspect: the position projection itself). PBF
+    can't reach the target by tuning. The FLIP/APIC prototype is the path; PBF is the benchmark.
+  - **Render:** Shepard heightfield, a render-only 2D ripple layer, a light-bar/key glossy highlight, a shelf-light
+    strip, pitch 0.32.
+  - **Coordinator visual check:** a poke now shows a floor caustic ring and a wavy reflection band. It reads more
+    alive, but there are scalloped highlight artifacts along the reflection band, and the surface ripple itself is
+    still subtle.
+
+## 2026-12-14: learned λ initialiser, design and laptop prototype (agent: λ init)
+
+Design for peer review: `review/lambda-init-design.md` (reconciles gemini-round8 §3 and astra-round8 §3: 2D first,
+pointwise width-24 MLP first with the coarse grid as stretch, Λ⁽⁰⁾ = min(0, γΛ_prev + s²r_θ) on the accumulated
+multiplier, 4 controls, ≥ 25 % p95 at 5K/10K). New code: `sim/lam_pbf.py` (torch PBF twin of engine/pbf.cu with the
+initialiser hook, warm start and Chebyshev controls), `sim/lam_train.py`. Tables: `results/lambda_init/tables.md`.
+
+- **Measured: the torch twin matches CUDA PBF** (pbf.cu md5 3652ba429142, 4×6, 1.8K, 2 s): 0.1 µm after one frame;
+  afterwards torch-vs-CUDA RMS equals a CUDA-vs-CUDA rerun (atomics order) on dam break, U-tube and wave tank (at 2 s
+  height RMS 29 / 5.9 / 5.6 mm against the rerun's 50 / 4.5 / 5.2 mm). It reproduces the audit's 1.8K frontier.
+- **Measured: a deterministic warm start takes most of the 1.8K headroom.** ws0.5 + 4×2: pool 3.9 mm/s, bulk C
+  0.85 / 2.93 % (≈ 4×4). γ ≥ 0.65 heats the pool (47–73 mm/s); no γ rescues 4×1 (354–588 mm/s); naive Chebyshev
+  ρ 0.7 at 2 iterations fails (97 mm/s). Cold 4×3 read 58 mm/s (non-monotone; needs jittered repeats).
+- **Measured: smoke training works but does not pass closed loop yet.** 200 steps, ≤ 1.8K, learned + 4×1 (≈ 4×2
+  cost): eval loss 15.2 → 4.5, below ws0.5 + 4×2 (5.4); finite throughout. Closed loop the pool goes from boiling
+  (560 mm/s) to 75 mm/s, still above the 20 mm/s gate.
+- **Defect found and fixed in the loss:** v1 (one-sided C⁺ loss) held the pool still by inflating it (bulk C −3.4 %,
+  level +3 %). Added a complementarity term (pressure on under-dense particles); v2 keeps the level within 1 %.
+- **Hypotheses:** the closed-loop gap needs multi-frame unrolls and on-policy (DAgger) banks; whether the residual is
+  local or long-wavelength decides pointwise vs coarse grid. 1.8K cannot show a 25 % saving (4×1 0.33 vs 4×2 0.39 ms);
+  judge at 5K/10K.
+- Fleet command is in the design note, NOT queued (peers first). Laptop runs only (≤ 1.8K); engine/* untouched.
+- 10:20Z queued ffB-basic-nbhd-s2 and ffC-full-nbhd-s3 (third seed of the candidate).
+- **Round 11 (review/*round11.md), λ-init design. Both peers: HOLD the training batch.**
+  - **Flaws:**
+    - smooth(C) and smooth(Ċ) need a second pass;
+    - the torch twin lacks the skin and MAXN 64;
+    - N-scaling breaks 2×N (Λ*/s² ∝ N), so use a multiplicative + Jacobi head;
+    - spray-mask bug;
+    - the 4×8 teacher on 4×2 states teaches about 42 mm/s of decompression;
+    - the bank leaks trajectories.
+  - **Step 0 (no ML) before any training:** the deterministic warm-start frontier at 5K/10K, and a residual spectrum
+    with an oracle polish.
+  - **Kill criterion:** stop if < 25% headroom remains over the best classical warm start.
+  - **Allocation (both):** about 80% on the 3D FLIP/APIC tank. Learned-λ is a bounded 2D side experiment.
+  - **ffC-full-nbhd:** finish the matched control and visual audit. Its 0.50 transmission and late U-tube suggest
+    over-damping.
+  - The λ agent is doing the P0 fixes and queuing Step 0 on the fleet.
+- **10:30Z, force-feature ablation, first results** (seed 317, k 500, 1.8K, K5+J1, 10 s agitation in m/s).
+
+  | Run | Pool | Dam break | U-tube | U-tube cross | Wave transmission |
+  |---|---|---|---|---|---|
+  | ffA-plain (gate) | 0.62 | 0.44 | 1.01 | 7.15 s | 0.70 (noise; it churns) |
+  | ffB-basic (gate + forces) | 0.27 | 0.28 | 0.10 | 2.03 s | 0.49 |
+  | ffC-full-nbhd (forces + compliance + neighbourhood gate) | **0.041** | 0.15 | 0.085 | 1.18 s | 0.50 |
+  | ffA-plain-pre (preconditioned head, no features) | 1.13 | 0.93 | 1.02 | never | n/a |
+
+  - **Force features clearly help** at the same k and gate: the pool goes from 0.62 to 0.27 (basic) to 0.04 (full +
+    neighbourhood gate).
+  - **Still needed before attributing it fully:**
+    - ffC-full (no neighbourhood gate) and ffA-plain-nbhd, to separate the features from the neighbourhood gate;
+    - seeds 2–3.
+  - **The preconditioned head without features is worse than the gate.**
 
 ## 2026-12-14: 3D tank on a MAC grid: FLIP / APIC (tank3d_flip.*)
 
@@ -1083,6 +1671,148 @@ Known gaps:
 2. The column surface assumes no overhangs (a breaking crest or an air pocket under a body is approximated).
 3. tau at 50K comes from 8-18% decay in 40 s, so it is rough.
 4. Free droplets are few at this cell size.
+- **10:45Z, MAC-grid FLIP/APIC 3D tank** (commit 31953d6, live at demo/tank3d_flip.html). It meets the slosh targets.
+
+  | Measure | FLIP | PBF |
+  |---|---|---|
+  | τ | 60–400 s | 5.7 s |
+  | Period (theory 1.390 s) | 1.385–1.396 s | 1.29 s |
+  | Still pool | 0.04–0.6 mm/s | 3.3 mm/s |
+  | Drift | ≤ 0.15% per minute | |
+  | 50K sim + render p95 | 8.1 ms | 16 ms |
+
+  - **Coordinator visual check** (agent screenshots plus the live page): with bodies it reads as a real aquarium.
+    - wavy surface, floor caustics;
+    - the ball and crate ride the slosh, the stone sits on the gravel.
+  - **Gaps:**
+    - the splash is a fountain-like jet with few droplets;
+    - bodies float about 2 cm too high;
+    - the drawn surface is 1–1.6% low;
+    - no overhangs;
+    - τ may now be UNDER-damped against real water (about 25–100 s).
+  - Live display fps can't be measured: the pane draws about 1 fps because the app window isn't on screen.
+  - Round 12 has gone to the peers.
+- **82ca605:** the CUDA viewer PBF got the skin 1.0 neighbour list (10K missing pairs 9.6% → 0.11%), pinch-aware
+  projection, and a fix for pipe reservoir jumps of 103 m/s. 8796 was restarted on it (PBF, U-tube, 5K).
+- 10:44Z queued ffA-plain-nbhd-s3 and ffB-basic-nbhd-s3 (3 slots idle; λ Step 0 not ready yet).
+- **Round 12 (review/*round12.md), FLIP tank: both peers say keep classical FLIP/APIC as the shipped tank.**
+  No learned component in the tank: a classical multigrid would beat a learned warm start.
+  - **Damping:** under-damped and grid-dependent. Real tank τ is about 40–90 s; laminar wall layers alone give about
+    165 s. Fix with sub-grid tangential wall drag scaled by 1/h⊥, not bulk viscosity.
+  - **Bugs found:**
+    - **Buoyancy:** a half-cell hydrostatic bias at body faces (about +1.5 cm phantom lift). The true drafts are
+      2.71 cm (ball) and 4.68 cm (crate), not 3.3 and 4.7.
+    - **Column surface:** solid cells above the waterline are counted as water.
+    - **Droplets:** k_extrap overwrites droplet velocities, and G2P advects droplets through empty air.
+    - **Splash:** the jet tool is pure divergence and gets projected away.
+    - **Glass rim:** invisible clamps above the rim.
+    - **Frame pacing:** the 2-frame time cap can hide slow motion.
+  - **Agreed acceptance gates at 20K and 50K:**
+    - T 1.390 ± 0.015 s; τ 40–90 s;
+    - drift < 0.2% per minute; still pool < 1 mm/s;
+    - drafts within ±3 mm; stone creep < 2 mm in 30 s;
+    - render vs solver surface < 0.5 mm;
+    - splash: cavity → crown → droplets → rings;
+    - a 60 s stress test;
+    - visible 60 fps with p95 < 12 ms.
+  - All forwarded to the FLIP agent.
+- **13:05Z, the coordinator session restarted.**
+  - The fleet controller died with it at 10:42Z, so boxes sat mostly idle for 2h20m. Spend went from $25.19 to $32.32
+    (about $7 wasted).
+  - The controller is restarted. It destroys idle boxes when the queue is empty.
+  - The 8796 viewer and 4 agents were resumed.
+- **Neighbourhood-gate ablation (seed 317, k 500, K5+J1 agitation in m/s).**
+
+  | Run | Pool | Dam break | U-tube | U-tube cross |
+  |---|---|---|---|---|
+  | ffA-plain-nbhd (gate only) | 0.46 | 0.43 | 0.97 | 0.98 s |
+  | ffB-basic-nbhd (basic forces + gate) | 0.043 | 0.14 | 0.14 | 1.43 s |
+  | ffC-full-nbhd (full forces + gate) | 0.041 | 0.15 | 0.085 | 1.18 s |
+
+  - **Result:** force features + the neighbourhood gate together give the calm pool. Neither alone does: ffB-basic
+    without the neighbourhood gate gives 0.27; the gate alone gives 0.46.
+  - Seed-2 replicates of the plain arms churn as expected (0.50–0.68).
+  - **Gentle wave tank (K5):**
+    - ffB-basic: transmission 0.51, agitation 0.19;
+    - ffA-plain: 0.95 transmission, but agitation 0.62 (noise);
+    - r6a: 0.53.
+
+    The exact reference rows are still being written.
+- **Wave-tank paddle bug and `wave_tank_gentle` (scenario agent).** Gemini round 8 §4.3, tables.md:170-205.
+  - **Bug: floor trap under the paddle.** The paddle box's bottom face sat on the floor (y = 0). A floor particle that
+    the advancing paddle overtook was nearer that face than the front one. The clamp (`packed_clamp_box`, and the
+    engine's `project_out`, which uses the same SDF) projected it to y = 0 under the paddle. There it stayed at d = 0
+    with a downward normal, swept along and crushed.
+  - **Fix:** in scenarios.py the paddle now reaches y = -0.3. The viewer clips obstacles to the tank, `fluid.py` is
+    unchanged, and `engine/check.py --scenario wave_tank` passes. Pushed 09:15Z.
+  - **Evidence** (1,800 particles, 60 Hz, Jacobi-300, paddle force work W = Σ dU/dq·Δq at each step's end). With the
+    old paddle, each trapped particle shows up as a jump in W and H:
+    - default k: W +87 J/kg in one step;
+    - soft (ratio 2.7): dH +8.7 J/kg;
+    - k = 500: W +1.1 J/kg in one step, and W reaches 4.6 J/kg by 4.75 s versus 1.8 J/kg with the fix.
+  - **With the fix:** no trapped particles, and dH ≤ W at every sample in every run.
+  - **The 586% compression is the learned solvers.** Converged-ish steps stay bounded: soft k compression max
+    0.22-0.34 (hydrostatic alone is about 0.15).
+  - **Most wave-tank churn is not the paddle.** At default k, Jacobi-300 grows to about 1.1 m/s by 3 s even with a
+    3-4 cm stroke, while the paddle does only about 0.1-0.6 J/kg of work, so the solver injects the energy. This is the
+    still-pool churn again; no converged control exists at default k.
+  - **The 10 cm stroke is near-breaking by design:** H/h is about 0.7.
+  - **New scene `wave_tank_gentle`** (coordinator's call; `wave_tank` itself unchanged):
+    - 3 cm stroke, period 1.2 s, piston theory H ≈ 0.05 m, H/h ≈ 0.2.
+    - Bench-only: it is in `scenarios.BUILDERS` but not `NAMES`, so the viewer picker and train.py's gallery draw are
+      unchanged.
+    - energy_bench gauges it at x = 0.30 / 0.75 m.
+  - **Gentle scene at k = 500, 1,800 particles, 10 s (wave metrics from 2 s):**
+
+    | Run | K+J | Agitation m/s | Spray % | Near m | Mid m | Transmission |
+    |---|---|---|---|---|---|---|
+    | exact (float32 exact_solve) | - | 0.12 | 0.09 | 0.025 | 0.019 | 0.75 |
+    | Jacobi-300 | 0+300 | 0.34 | 0.49 | 0.044 | 0.018 | 0.42 |
+    | ffB-basic | 3+1 | 0.41 | 0.22 | 0.046 | 0.027 | 0.58 |
+    | ffB-basic | 5+1 | 0.19 | 0.03 | 0.040 | 0.021 | 0.51 |
+    | ffA-plain | 3+1 | 1.00 | 10.8 | 0.073 | 0.038 | 0.52 |
+    | ffA-plain | 5+1 | 0.62 | 2.76 | 0.054 | 0.051 | 0.95 |
+    | r6a-k500 | 3+1 | 1.00 | 12.2 | 0.079 | 0.037 | 0.46 |
+    | r6a-k500 | 5+1 | 0.85 | 4.66 | 0.069 | 0.037 | 0.53 |
+    | ffC-full | 3+1 | 0.52 | 0.42 | 0.054 | 0.043 | 0.80 |
+    | ffC-full | 5+1 | 0.18 | 0.07 | 0.036 | 0.016 | 0.43 |
+
+    - The exact run is calm and coherent: near amplitude 0.025 m, H/h ≈ 0.2 as designed.
+    - **Transmission is amplitude-based, so churn inflates it.** ffA K5's 0.95 is noise: its mid amplitude of 0.051 m
+      is 2.7x the exact value. Score the gentle scene on mid and near amplitude against the exact row (0.019 / 0.025),
+      not on the ratio alone.
+    - ffB-basic K5 is closest to exact.
+    - Jacobi-300 at k = 500 keeps dH ≤ W but still drifts to 0.3 m/s, so it is not a converged reference.
+    - ffC-full ran from its final weights_030000; its training job left no DONE marker.
+    - At K5, ffB-basic and ffC-full are equally calm (0.19 / 0.18 m/s). ffB's mid amplitude (0.021 m) is nearer
+      exact than ffC's (0.016 m), which damps the wave somewhat.
+  - **Open defect: exact64_solve (accept_bench) is unusable with obstacles.** On the wave tank at k = 500 the residual
+    is 24-75 m/s at the 1,500-iteration cap. A particle escapes over the lid (ymax 290 m by 3 s), and vrms is 3 m/s.
+    - The float32 exact_solve through energy_bench is fine on the same scene.
+    - Earlier float32 exact runs at default k on U-tube / honey also hit the lid (vmax 12-25 m/s).
+    - So exact controls with obstacles at default stiffness are not trustworthy yet.
+- **13:25Z, owner-approved new line: a learned pressure solve inside the FLIP/APIC tank.**
+  - A trained 3D CNN proposes the Poisson pressure, followed by 1–2 sweeps.
+  - **Phase A (local, no spend):**
+    - a torch port of the tank's exact system;
+    - a data generator;
+    - Jacobi, red-black Gauss–Seidel, multigrid and PCG baselines in ms, at the tank grid and at 2× finer;
+    - a design note with kill criteria.
+  - Peer review comes before any fleet spend.
+  - **Also:** the owner asked to see the best trained model live. ffC-full-nbhd runs in the 8796 viewer only on the
+    torch slow path, at 3.4 s per step (the PTX engine lacks force features and gates). An agent is porting them to the
+    PTX engine.
+  - The viewer now uses the checkpoint's `train_config.k_water` on the torch path.
+- **Tank video:**
+  - classical FLIP/APIC, 35K, 1280×720;
+  - visible-window frame time 16.67 ms mean, 16.9 ms p95 (steady 60 fps);
+  - sim 2.3 ms mean, 7.5 ms p95.
+  - **Bug:** a body dropped outside the domain through the API blows up the sim. Sent to the FLIP agent.
+- **13:35Z, owner direction:** once classical PBF runs well, scale it up to larger bodies of water. Every experiment
+  should note how its result scales toward 100K–1M particles.
+  - This is where a learned piece (λ warm start, learned pressure solve) is most likely to pay off: large scale is
+    where the cost per iteration sets the frame.
+- 13:43Z, fleet/controller2.sh bug: queue_len printed "0" twice on an empty queue (grep -c prints 0 AND exits 1, so the || echo 0 fallback also ran), so the idle-box destroy test never fired. Box 6 sat idle from 13:31. Fixed (one echo), the controller was restarted, and box 6 is being destroyed. The ffC-full-nbhd model is live on the PTX engine in the 8796 viewer (wave tank, real time). The owner likes how it looks.
 
 ## 2026-12-14: FLIP tank, round 12 fixes (tank3d_flip.*)
 
@@ -1151,3 +1881,132 @@ Gaps:
 4. The crate floats tilted (its metacentric height is negative upright at rho 520), so its draft is reported by
    submerged volume.
 5. The 2-frame catch-up cap stays; the HUD now shows when the water runs slow. No display fps measured (owner).
+- **Learned FLIP pressure solve, Phase A (DRAFT; the run ended mid-benchmark). Note: review/flip-learned-poisson-design.md.**
+  - **Torch port matches the live WGSL tank.** `flip/poisson.py` was checked against frames dumped through
+    `window.tank` (`flip/verify.py`, 10 states, 20K–400K, with bodies and the slap): cell types 0 mismatches; rhs
+    bit-identical; SOR-40 iterates within 3–8e-6 relative; residual equals WGSL `k_resid` to 4 digits.
+  - **The tank solver is SOR, not Jacobi:** 40 red-black SOR pairs (omega 1.7), warm-started.
+  - **Data:** 257 real substep systems (20K/35K/50K/160K/400K) with exact PCG 1e-8 solutions, in
+    runs/debug/flip/data.
+  - **20K baselines** (torch CUDA graph; vol = worst-cell volume error per substep, median):
+    - tank SOR-40: 0.091 ms, vol 6.5e-6;
+    - Jacobi-160: 0.175 ms, vol 1.2e-5;
+    - RBGS-160: 0.375 ms, vol 5.6e-6;
+    - MG V(2,2)x4: 0.170 ms, vol 2.4e-6;
+    - MGPCG-6: 0.297 ms, vol 1.9e-6;
+    - JPCG-40: 0.325 ms, vol 6.8e-6.
+  - **WebGPU cost:** SOR-40 is 0.26 ms per substep at 20K–50K (launch-bound, about 3 µs per dispatch) and 0.72 ms at
+    400K.
+  - **2x grid (160K, one splash system):** SOR stalls (SOR-160 is 1.25 ms for 2.7e-3); MGPCG-8 is about 0.5 ms for
+    about 1e-4.
+  - **Reading so far:**
+    - No headroom for a net at the shipping grids: the whole solve is ~0.26 ms, and a 3D U-Net is ≥0.3 ms in WGSL.
+    - At the 2x grid the bar is MGPCG.
+    - The CNN timing and the 35K/50K/400K rows were not run.
+  - No spend, no training.
+
+## 2026-12-14: learned λ Step 0 (round 11), fleet results and go/no-go (agent: λ init)
+
+- **P0 fixes done** in `sim/lam_pbf.py` and `sim/lam_train.py`:
+  - skin-0.5 list, MAXN 64 with no truncation;
+  - 4-pass, pinch-aware WGSL projection (`PBFOptions.cuda()` keeps pbf.cu semantics for the match, which still agrees to 1e-4 mm after 1 frame);
+  - 12 features with g·dt²·s units;
+  - multiplicative + Jacobi head;
+  - Λ⁽⁰⁾ masked as a whole;
+  - Λ* asymmetric target in place of the 4×8 teacher;
+  - train/eval split by trajectory, several N.
+- **New: `sim/lam_step0.py`** (frontier / spectrum / star / table).
+  - Fleet boxes lack gcc: jobs install it under a flock; `lam_pbf` falls back to eager if torch.compile fails.
+- **Frontier**, 2 seeds, gates per PBF_AUDIT §4. Full table in `results/lambda_init/step0-frontier.md`. The twin reproduces the audit (10K 4×6: pool 3.8 mm/s, bulk C 2.89 %, wave 65 mm).
+  - **5K:** the cheapest pass is **4×2 + γ0.3 warm start, 0.53 ms**.
+    - Its pool is 19.1 mm/s, against a 20 mm/s gate (borderline).
+    - 4×4 cold passes at 0.72 ms.
+    - Learned + 2 polish costs about 0.59 ms, so the learned headroom is ≤ 12 % → **killed at 5K**.
+  - **10K:** only 4×6 passes (cold, or γ 0.3/0.4), at 1.64 ms.
+    - 4×4 + γ0.3/0.4 keeps the pool still (2.6–3.8 mm/s, bulk C 2.9–3.3 %) but fails the U-tube final |d| (11–15 % vs 5 %).
+    - γ ≥ 0.5 heats the pool at every iteration count.
+    - The "release" (projected two-sided) update and the bulk-gated γ 0.8 are worse everywhere.
+    - Learned headroom against 4×6: 46 % (learned + 2) → **not killed by the frontier at 10K**.
+    - 4×5 + γ0.3 was not run. If it passes (about 1.39 ms), headroom is still about 36 %.
+- **Spectrum / oracle (v1) is invalid as a reference.**
+  - Λ* came from Jacobi with release, and it did not converge: 64 vs 128 iterations differ by 60–100 % at 5K and up to 10× at 10K.
+  - The two-sided Jacobi's particle-scale mode grows.
+  - Fixed: `TorchPBF.converged` is now a linearised active-set CG solve (residual 1e-6, doubling-stable at 1.8K). Displacement J^Tλ is now banded, not λ.
+  - The v2 jobs (`lam0-spec2/star2/p2h2-*`) were queued but not run (fleet shut down).
+- **v1 closed-loop numbers** (Jacobi Λ*, seed 0; indicative only):
+
+  | N | arm | pool (mm/s) | bulk C (%) | U final (%) | wave (mm) |
+  |---|---|---:|---:|---:|---:|
+  | 5K | Λ* + 2 | 62 | 0.16 | 4.2 | 67 |
+  | 5K | **P_2h(Λ*) + 2** | **1.5** | 0.24 | 3.4 | 65 |
+  | 10K | Λ* + 2 | 190 | 0.46 | 3.3 | 72 |
+  | 10K | P_2h(Λ*) + 2 | 74 | 0.46 | 2.9 | 68 |
+
+  - At 5K, P_2h(Λ*) + 2 passes all gates.
+  - At 10K, even a smoothed reference-pressure initialiser + 2 polish fails the still-pool gate.
+  - Pointwise MLP/ridge oracles fitted open-loop (R² ≈ 0.5–0.6 at 5K) **run away in closed loop** at both N (pool 2.2–3.2 m/s, bulk C −16 to −25 %). This holds with classical or release polish, with or without Λ_prev inputs.
+  - The CG-Λ* laptop check at 1.8K is sane: one substep from Λ* + 1 cuts the C⁺ and position error 2–4× vs cold. Its closed-loop smoke was stopped at shutdown and not measured.
+- **Go/no-go: NO-GO for training now.**
+  - 5K is killed by the warm-start frontier.
+  - At 10K the frontier leaves headroom, but the only Λ*-bound data say a near-perfect initialiser + 2 polish does not pass the 10K pool gate. That data is v1, from a flawed Λ*.
+  - The open-loop oracle diverges in closed loop, so any learned arm would need DAgger from the start.
+  - The training fixes (mixed DAgger, long unrolls, gated C/Ċ, B = 7, closed-loop checkpointing) were **not** added.
+  - The one experiment that could reverse this at 10K is `lam0-star2-10k` / `lam0-p2h2-10k` with the CG Λ*. It is queued in `fleet/queue.txt`, about $1. If P_2h(Λ*) + 2 or Λ* + 3 passes all 10K gates, Step 0 becomes a conditional go for a 10K-only, DAgger-from-start arm. Otherwise stop learned λ.
+- **ffC-full-nbhd visual gate: PARTIAL, stopped with no reference cell**
+  (results/candidates/ffC-full-nbhd/verdict.md, sim/candidate_gallery.py).
+  - **Why there is no reference:** the exact solver and Jacobi-300 were too slow on the shared laptop:
+    - GPU: Jacobi-300 took 26 s per step;
+    - CPU: 4–10 s per step;
+    - the Jacobi-300 reference workers were killed twice, by a reboot and by the stop, before they could save.
+  - **Learned-only sheets on 6 scenes:**
+    - **candK5 pool:** still, 0.060 m/s, p99 C 0.75%.
+    - **candK3 pool:** grows self-excited sloshing humps. FAIL.
+    - **e5-b3-long and ffA-plain:** boil.
+    - **Dam break, candK5:** the front reaches the far wall at 0.5 s (p99 1.58 m). It settles near flat by 8 s, but
+      a frothy patch remains (0.22 m/s).
+    - **Violent wave tank, candK5:** coherent waves with no froth. Its first mid-tank crest is only 3.6 cm, against
+      about 12.5 cm for K3 and base, with the same arrival time. **Suspect: the leading transient is over-damped.**
+  - **Not simulated:** U-tube, wave_tank_gentle, drop, oil/water, weir, fountain.
+  - **Next:** the reference cells (and the missing learned cells) need an idle fleet GPU. candidate_gallery.py
+    reuses the cached cells.
+
+## 2026-12-14 14:10Z: end of block (owner: "its mid")
+
+The owner ended the block after the 8×8 cross-hatch pool3d run of the new model looked "mid". The fleet is torn down:
+all 9 instances destroyed, 0 left, $34.79 spent of $48. Agents and servers stopped.
+
+- **Final learned scoreboard** (K5+J1, k_water 500, 1.8K, 10 s, RMS speed in m/s; pool / dam / wave / U-tube, U-tube
+  cross time):
+
+  | Run | Seed | Pool | Dam | Wave | U-tube | Cross |
+  |---|---|---|---|---|---|---|
+  | ffC-full-nbhd | 317 | 0.041 | 0.15 | 0.40 | 0.085 | 1.18 s |
+  | ffC-full-nbhd | 911 | 0.054 | 0.055 | 0.32 | 0.050 | 1.35 s |
+  | ffC-full-nbhd | 1203 | **0.28** | 0.29 | 0.46 | 0.21 | 1.50 s |
+  | ffB-basic-nbhd | 317 | 0.043 | 0.14 | 0.42 | 0.14 | 1.43 s |
+  | ffB-basic-nbhd | 911 | 0.052 | 0.19 | 0.38 | 0.056 | 1.50 s |
+
+  - ffA-plain-nbhd churns at 0.46 on both seeds.
+  - **Verdict:** the still-pool gate passes on 2 of 3 seeds (ffC). Over-damped: the U-tube is 28–63% slow (exact
+    0.92 s).
+- **PTX engine port (agent):** force features (basic and full), the residual gate with its neighbourhood mean, and
+  reset_history are in engine.py and kernels.cu.
+  - **Checks:** one-iteration and 120-step rollout checks pass for ffC and ffB; the v5-ms regression passes.
+  - **Timings:** 1.1 ms at 1.8K uncontended. A later timing on a shared GPU gave 4–6 / 10 / 5.5–18 ms at
+    1.8K / 5K / 10K. Unclean; re-measure on an idle GPU.
+- **pool3d with ffC:** 8 slices × 1,106 + 8 cross × 700 = 14.4K particles. 33 ms per frame, about half real time:
+  16 separate engines. Batching was started and reverted at the stop.
+- **λ Step 0: no-go** (`results/lambda_init/step0-frontier.md`).
+  - 5K killed: ≤ 12% headroom over a 4×2 + γ 0.3 warm start.
+  - 10K: 46% headroom over 4×6, but P_2h(Λ*) + 2 fails the pool (74 mm/s, v1 Λ*); the CG-Λ* v2 jobs never ran.
+- **FLIP learned Poisson (draft):** the torch port matches WGSL to fp32. The tank's solver is 40 red-black SOR pairs
+  (ω 1.7), not Jacobi. In the browser that costs 0.26 ms per substep, limited by dispatch count, so a learned network
+  has no room at shipping grids. On a 2× grid SOR stalls; multigrid-preconditioned CG is the bar.
+- **FLIP tank round-12 fixes** (779b383, 29c57c0, c9ab64d) pass almost every gate. Borderline: τ at 20K / 2 cm is
+  38.9 s against 40.
+- **Candidate gallery:** partial and without reference cells (`results/candidates/ffC-full-nbhd/verdict.md`).
+- **Fleet controller:**
+  - The `queue_len` double-print bug blocked idle destroys; fixed.
+  - **Open flaw:** it rents up to WANT boxes even when live boxes have free slots. 3 boxes were rented and destroyed
+    within 2 minutes.
+- **Next block:** `NEXT_STEPS.md`.

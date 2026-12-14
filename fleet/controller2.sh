@@ -4,7 +4,7 @@
 . "$(dirname "$0")/common.sh"
 SLOTS=${SLOTS:-2}; WANT=${WANT:-4}
 start_credit=$(cat $F/credit_start.txt); tick=0
-queue_len() { grep -cv '^\s*\(#\|$\)' $F/queue.txt 2>/dev/null || echo 0; }
+queue_len() { local n; n=$(grep -cv '^\s*\(#\|$\)' $F/queue.txt 2>/dev/null); echo ${n:-0}; }   # grep -c prints 0 and exits 1 on no match
 pop_job() { local line; line=$(grep -v '^\s*\(#\|$\)' $F/queue.txt | head -n1); [ -z "$line" ] && return 1
   grep -vxF "$line" $F/queue.txt > $F/queue.tmp; mv $F/queue.tmp $F/queue.txt; echo "$line"; }
 while true; do

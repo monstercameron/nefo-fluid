@@ -22,9 +22,10 @@ Per run (tail = the last --tail seconds):
   limiter: removed_limit, removed_damp J/kg
   dam break: front_max / front_p95 at 0.5 s and 1.0 s (m) and the exact cache's values (trusted before ~0.6 s), plus
              energy_bench.phase_a (front_s, surge, ke_err, height_rmse)
-  wave_tank: surface height (2nd-highest particle within 1.5 spacings of x) at x = 0.35 m and 0.8 m: std and
-             p95 - p5 over 2-6 s; mean level over x = 0.3..0.95 m and 2-6 s; mass depth at 0.8 m (column count * s^2 /
-             width: the level without inflation)
+  wave_tank: per column (3 spacings either side of x) the mass depth (count * s^2 / width: height without inflation
+             or spray) and the bulk top (highest particle with >= 3 neighbours within 1.5 spacings). At x = 0.35 m and
+             0.8 m: std and p95 - p5 of the mass depth over 2-6 s (wave amplitude), mean depth and top; over x =
+             0.3..0.95 m: mean mass depth, mean bulk top (wave_level) and wave_inflation = level / depth - 1
   ms_solve / ms_accept per step (CUDA-synchronised; Python overhead included); exact: max/mean residual
              max_i |g_i / D_i| in spacings and |g| / |g_0|.
 
@@ -36,6 +37,7 @@ import argparse
 from dataclasses import fields, replace
 import json
 import math
+from pathlib import Path
 import time
 
 import numpy as np
@@ -51,6 +53,7 @@ from fluid import (GRAVITY, Scene, StepData, build_pairs, gauss_newton_diagonal,
 from solver import accept_learned, jacobi_iteration, learned_iteration, sync
 from sweep import JACOBI_ALPHA, scene_at
 
+HERE = Path(__file__).resolve().parent
 HZ = eb.HZ
 G = eb.G
 MODES = ("none", "limiter", "global", "local", "rglobal", "rlocal")
@@ -87,11 +90,19 @@ def build_scene(name, ratio, count):
     raise ValueError(f"unknown scene {name!r}")
 
 
-def surface(x, s, at):
-    """Second-highest particle height within 1.5 spacings of x = at (robust to one spray particle)."""
-    near = (x[:, 0] - at).abs() < 1.5 * s
-    y = torch.where(near, x[:, 1], torch.full_like(x[:, 1], -1.0))
-    return y.topk(2).values[1]
+def column(x, s, at):
+    """(mass depth, bulk top) of the column within 3 spacings of x = at. Mass depth = count * s^2 / width: the water
+    height without inflation or spray. Bulk top: the top (centre + s/2) of the highest column particle with at least 3
+    neighbours within 1.5 spacings (spray and lone droplets excluded); bulk top / mass depth - 1 is the inflation."""
+    near = (x[:, 0] - at).abs() < 3 * s
+    depth = float(near.sum()) * s / 6
+    column_x = x[near]
+    around = x[(x[:, 0] - at).abs() < 4.5 * s]
+    if len(column_x) == 0:
+        return depth, 0.0
+    neighbours = (torch.cdist(column_x, around) < 1.5 * s).sum(1) - 1
+    bulk = column_x[neighbours >= 3]
+    return depth, float(bulk[:, 1].max()) + 0.5 * s if len(bulk) else 0.0   # top of the particle, not its centre
 
 
 def as_double(obj):
@@ -269,7 +280,7 @@ def run(method, network, scene, scenario, name, k, jacobi, jacobi_iters, mode, s
     is_dam = name == "dambreak"
     trajectory = [ep.x.cpu().numpy().astype(np.float64)] if is_dam else None
     wave = name == "wave_tank"
-    probes, levels, depth = [], [], []
+    probes, levels = [], []
     diverged = None
     for step in range(1, steps + 1):
         if moving:
@@ -313,10 +324,8 @@ def run(method, network, scene, scenario, name, k, jacobi, jacobi_iters, mode, s
         if wave:
             t = step / HZ
             if WAVE_WINDOW[0] <= t <= WAVE_WINDOW[1]:
-                probes.append([float(surface(ep.x, s, p)) for p in WAVE_PROBES])
-                levels.append(float(torch.stack([surface(ep.x, s, float(c)) for c in WAVE_LEVEL]).mean()))
-                count = int(((ep.x[:, 0] - 0.8).abs() < 1.5 * s).sum())
-                depth.append(count * s * s / (3 * s))
+                probes.append([value for p in WAVE_PROBES for value in column(ep.x, s, p)])
+                levels.append([column(ep.x, s, float(c)) for c in WAVE_LEVEL])
         if step > steps - tail:
             speed2.append(float(ep.v.square().sum(1).mean()))
             pos_speed2.append(float(((ep.x - start) / ep.params.dt).square().sum(1).mean()))
@@ -375,12 +384,18 @@ def run(method, network, scene, scenario, name, k, jacobi, jacobi_iters, mode, s
         if reference is not None and len(positions) > eb.PHASE_A_STEPS:
             row.update(eb.phase_a(positions, reference, scene.tank_width, 1.0 / HZ))
     if wave and probes:
-        p = np.array(probes)
+        p = np.array(probes)            # (frames, 2 * probes): depth, bulk top per probe
         for idx, at in enumerate(WAVE_PROBES):
-            row[f"wave_std_{at}"] = round(float(p[:, idx].std()), 4)
-            row[f"wave_p2p_{at}"] = round(float(np.percentile(p[:, idx], 95) - np.percentile(p[:, idx], 5)), 4)
-        row["wave_level"] = round(float(np.mean(levels)), 4)
-        row["wave_mass_depth"] = round(float(np.mean(depth)), 4)
+            depth, top = p[:, 2 * idx], p[:, 2 * idx + 1]
+            row[f"wave_std_{at}"] = round(float(depth.std()), 4)
+            row[f"wave_p2p_{at}"] = round(float(np.percentile(depth, 95) - np.percentile(depth, 5)), 4)
+            row[f"wave_depth_{at}"] = round(float(depth.mean()), 4)
+            row[f"wave_top_{at}"] = round(float(top.mean()), 4)
+        level = np.array(levels)        # (frames, columns, 2)
+        row["wave_mass_depth"] = round(float(level[..., 0].mean()), 4)
+        row["wave_level"] = round(float(level[..., 1].mean()), 4)
+        row["wave_inflation"] = round(float(level[..., 1].mean() / level[..., 0].mean() - 1), 4)
+        row["wave_depth_series_0.8"] = [round(float(v), 4) for v in p[::6, 2]]   # every 0.1 s, 2-6 s
     return row
 
 
@@ -404,16 +419,17 @@ def main():
         if mode not in MODES:
             parser.error(f"--modes: unknown {mode!r}")
     reference = eb.load_reference()
-    shipped = eb.ROOT / "runs" / "ckpt" / eb.REFERENCE_NAME   # the fleet package ships the cache here
-    if reference is None and shipped.exists():
-        reference = np.load(shipped, allow_pickle=True)["positions"].astype(np.float64)
+    for shipped in (eb.ROOT / "runs" / "ckpt" / eb.REFERENCE_NAME, HERE / eb.REFERENCE_NAME):   # fleet copies
+        if reference is None and shipped.exists():
+            reference = np.load(shipped, allow_pickle=True)["positions"].astype(np.float64)
     out = open(args.output, "a") if args.output else None
     for weights in args.weights.split(","):
         if weights in ("jacobi", "exact", "exact64"):
             method, network, model = weights, None, weights
             combos = [(0, args.jacobi_iters if weights == "jacobi" else 0)]
         else:
-            method, network = "learned", load_network(weights, device)
+            path = weights if Path(weights).exists() else HERE / Path(weights).name   # fleet: pushed next to sim/
+            method, network = "learned", load_network(str(path), device)
             eb.apply_variant(network, "plain")
             model = weights.split("/")[-2] if weights.endswith("weights.pt") else weights.split("/")[-1].removesuffix(".pt")
             combos = [(int(k), int(j)) for k in args.ks.split(",") for j in args.jacobi.split(",")]

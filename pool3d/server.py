@@ -33,6 +33,7 @@ engine/ and sim/ are imported read-only. Run: pool3d/start.sh
 """
 
 import asyncio
+import dataclasses
 import ctypes
 import json
 import math
@@ -141,6 +142,10 @@ class Family:
         base = Scene(tank_width=self.width, blocks=[(0.0, 0.0, self.width, WATER_H, 0.0, 0.0)], spacing=spacing,
                      jitter=0.05)
         self.scene = scene_at(base, HZ)
+        k_water = (checkpoint.get("train_config") or {}).get("k_water")
+        if k_water:   # the stiffness the checkpoint was trained and benchmarked at (train.py --k-water)
+            self.scene = dataclasses.replace(self.scene,
+                                             stiffness_ratio=k_water * self.scene.dt ** 2 / self.scene.spacing ** 2)
         self.seed0 = seed0
         self.engines = [FluidEngine(checkpoint["network"], self.scene, config=checkpoint["config"])
                         for _ in range(slices)]

@@ -26,7 +26,8 @@ Round 5 additions (review/round5-synthesis.md; every old field is kept, so old a
     surge_m, surge_s / _ref p95 height of the particles in that region: its peak over 0-2 s and when
     ke_err                  relative L2 error of the position-derived KE(t) curve, frames 1-120
     height_rmse   m         RMS error of the mean-height trajectory, frames 0-120
-  Wave transmission (wave_tank gallery scene, from 2 s on; a first-class criterion: settling by killing waves fails):
+  Wave transmission (wave_tank and wave_tank_gentle, from 2 s on; a first-class criterion: settling by killing waves
+  fails; wave_tank_gentle is the 3 cm stroke with coherent, non-breaking waves that transmission is scored on):
     wave_amp_near_m / wave_amp_mid_m  surface amplitude (sqrt(2) std of the p95 height of a 10 cm column) at x = 0.30 m
                                       (near the paddle) and x = 0.75 m (mid-tank); wave_transmission = mid / near;
     wave_level_mid_m                  the mean mid-tank surface level (an inflated bed reads high)
@@ -36,6 +37,9 @@ Round 5 additions (review/round5-synthesis.md; every old field is kept, so old a
     u_final_diff_m          mean |d| over the last 3 s (0 when the levels have equalized)
 --k-water K sets every scene's density stiffness from a physical k (m^2/s^2): R = K dt^2 / s^2, as train.py --k-water
 (default: each scene's own ratio; Phase A compares against the exact cache only at the dam break's own stiffness).
+--substeps N runs N implicit steps of dt/N per 60 Hz frame at the same physical k and wall stiffness (R and the wall
+ratio scale by 1/N^2), each with the K learned + J Jacobi iterations; moving obstacles advance per substep and every
+measurement stays per frame (Astra round 7 5.6: 1xK5+J1 vs 2xK2+J1 vs 4xK1+J1).
 
 Stabilisers (all applied after the step, before the next inertial target is rebuilt):
   --damp f[,f]         velocity factor per step (0.99, 0.995, 0.998, ...); --damp-rate g[,g]: factor exp(-g dt)
@@ -80,7 +84,8 @@ TAIL_SECONDS = 3
 PHASE_A_STEPS = 2 * HZ
 FAR_WALL = 0.9          # far-wall region: x > FAR_WALL * tank width
 FRONT_MASS = 0.05       # front arrival: this share of the mass in the far-wall region
-WAVE_STATIONS = {"wave_tank": (0.30, 0.75)}   # surface gauges (x in m) near the paddle and mid-tank
+WAVE_STATIONS = {"wave_tank": (0.30, 0.75), "wave_tank_gentle": (0.30, 0.75)}   # surface gauges (x in m) near the
+                                                                                # paddle and mid-tank
 WAVE_GAUGE = 0.05       # gauge column half-width (m)
 WAVE_FROM = 2.0         # gauges are read from this time on (s), after the start-up transient
 U_TUBE_ARMS = {"u_tube": ((0.15, 0.13), (0.75, 0.13))}   # (centre, half-width) of the left and right arms (m)
@@ -90,7 +95,7 @@ REFERENCE_DIRS = (ROOT / "runs" / "reference-cache", ROOT / "runs" / "fleet" / "
                   ROOT / "runs" / "ckpt")   # runs/ckpt ships in the fleet package (fleet/package.sh)
 
 
-def energy_scenes(names=(), count=1800, k_water=0.0):
+def energy_scenes(names=(), count=1800, k_water=0.0, substeps=1):
     dam = scene_at(SCENES["dambreak"], HZ)
     pool = scene_at(Scene(tank_width=1.6, blocks=[(0.0, 0.0, 1.6, 0.25, 0.0, 0.0)], spacing=0.0133, jitter=0.01), HZ)
     drop = scene_at(Scene(tank_width=1.6, blocks=[(0.0, 0.0, 1.6, 0.15, 0.0, 0.0), (0.55, 0.45, 0.5, 0.2, 0.0, -1.0)],
@@ -99,10 +104,14 @@ def energy_scenes(names=(), count=1800, k_water=0.0):
     for name in names:
         if name in scenarios.BUILDERS:
             scenes[name] = scenarios.make(name, count, HZ)
-    if k_water:
+    if k_water or substeps != 1:
         for name, item in scenes.items():
             scene = item.scene if isinstance(item, scenarios.Scenario) else item
-            scene = replace(scene, stiffness_ratio=k_water * scene.dt ** 2 / scene.spacing ** 2)
+            if k_water:
+                scene = replace(scene, stiffness_ratio=k_water * scene.dt ** 2 / scene.spacing ** 2)
+            if substeps != 1:   # same physical k = R s^2 / dt^2 and k_w = wall_ratio / dt^2 at dt / N
+                scene = replace(scene, dt=scene.dt / substeps, stiffness_ratio=scene.stiffness_ratio / substeps ** 2,
+                                wall_ratio=scene.wall_ratio / substeps ** 2)
             if isinstance(item, scenarios.Scenario):
                 item.scene = scene
             else:
@@ -277,8 +286,9 @@ def apply_variant(network, variant):
 
 
 def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, scenario=None, cell=4.0,
-        reference=None):
-    """One benchmark run; limit is a mode name (none, global, com, fluct) or a bool (False/True = none/global)."""
+        reference=None, substeps=1):
+    """One benchmark run; limit is a mode name (none, global, com, fluct) or a bool (False/True = none/global).
+    substeps: implicit steps per 60 Hz frame (the scene's dt must already be 1 / (HZ substeps))."""
     mode = {False: "none", True: "global"}.get(limit, limit)
     ep = Episode(scene, device, generator=torch.Generator().manual_seed(0))
     if network is None:   # control: the exact implicit-Euler step (L-BFGS to tolerance); must show ~0 injection
@@ -309,11 +319,12 @@ def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, 
     levels = [[surface_height(ep.x, c, w) for c, w in arms]] if arms else []
     diverged = None
     for s in range(1, steps + 1):
-        if moving:
-            ep.node_fields().set_obstacles(scenario.obstacles_at(s / HZ))
-            ep.prepare_step()
         start = ep.x.clone()
-        step(ep)
+        for sub in range(1, substeps + 1):
+            if moving:
+                ep.node_fields().set_obstacles(scenario.obstacles_at((s - 1 + sub / substeps) / HZ))
+                ep.prepare_step()
+            step(ep)
         changed = False
         if recycler is not None:
             changed |= bool(recycler.apply(ep.x, ep.v, ep.previous_v, ep.history.last_gradient,
@@ -348,7 +359,7 @@ def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, 
             levels.append([surface_height(ep.x, c, w) for c, w in arms])
         if s > steps - tail:
             speed2.append(float(ep.v.square().sum(1).mean()))
-            pos_speed2.append(float(((ep.x - start) / ep.params.dt).square().sum(1).mean()))
+            pos_speed2.append(float(((ep.x - start) * HZ).square().sum(1).mean()))
             heights.append(float(ep.x[:, 1].mean()))
             if s % 10 == 0:
                 spray.append(float(isolated_fraction(ep)))
@@ -397,11 +408,12 @@ def main():
     parser.add_argument("--scenes", default="dambreak,pool,drop", help="also any scenarios.py gallery name")
     parser.add_argument("--gallery-count", type=int, default=1800, help="particles in a gallery scene")
     parser.add_argument("--k-water", type=float, default=0.0, help="physical stiffness k (m^2/s^2) for every scene")
+    parser.add_argument("--substeps", type=int, default=1, help="implicit steps of dt/N per 60 Hz frame, same k")
     parser.add_argument("--output", default="")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     names = args.scenes.split(",")
-    scenes = energy_scenes(names, args.gallery_count, args.k_water)
+    scenes = energy_scenes(names, args.gallery_count, args.k_water, args.substeps)
     unknown = [n for n in names if n not in scenes]
     if unknown:
         parser.error(f"--scenes: unknown {unknown}")
@@ -432,12 +444,12 @@ def main():
                                     r = run(network, scene, k, args.seconds, jacobi, damp, mode, device, smooth,
                                             scenario=scenario, cell=args.fluct_cell,
                                             reference=reference if scene_name == "dambreak" and not args.k_water
-                                            else None)
+                                            else None, substeps=args.substeps)
                                     r = {"model": name, "scene": scene_name, "K": k, "jacobi": jacobi,
                                          "damp": round(damp, 6), "xsph": smooth, "limit": mode != "none",
                                          "seconds": args.seconds, **r, "limit_mode": mode, "variant": variant,
                                          "damp_rate": rate, "fluct_cell": args.fluct_cell,
-                                         "k_water": args.k_water or None}
+                                         "k_water": args.k_water or None, "substeps": args.substeps}
                                     print(json.dumps(r), flush=True)
                                     if out:
                                         out.write(json.dumps(r) + "\n")

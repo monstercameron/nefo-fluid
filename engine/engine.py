@@ -22,7 +22,9 @@ cross-material repulsion. Drain -> inlet recycling edits the state buffers betwe
 
 Supported network shapes (`supports(config)`): depth 1, weighted, 1 to 4 coarse levels whose factors are nested
 (each a power-of-two multiple >= 2 of the previous one, e.g. 4,16 / 4,16,64 / 4,16,64,256 / 8,32), coarse_rounds 1 or 2,
-width a multiple of 16 from 16 to 128.
+width a multiple of 16 from 16 to 128. Round-5 options (sim/optimizer.py LearnedOptimizer): force_features "basic" / "full"
+(kernels.cu k_force, k_force_nodes and the coarse force_in), residual_gate with or without gate_neighborhood, and
+reset_history; not the preconditioned head.
 """
 
 import ctypes
@@ -36,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "sim"))
 
 from fluid import GRAVITY, MATERIALS, MAX_MOVE, WALL_FILL, Params as SimParams, obstacle_rows  # noqa: E402
+from optimizer import NODE_FORCE_FEATURES  # noqa: E402
 from runtime import Module, compile_ptx  # noqa: E402
 
 WIDTH = 96          # default width (the locked shape before multi-level support)
@@ -71,6 +74,11 @@ class _Params(ctypes.Structure):
            ("mat_visc", ctypes.c_float * NMAT), ("imm", ctypes.c_float)]
         + [(n.rstrip("*"), ctypes.c_uint64 * MAXL if n.endswith("*") else ctypes.c_uint64) for n in _PTR_FIELDS]
         + [(f"blk{b}_{n}", ctypes.c_uint64) for b in range(MAXB) for n in _BLOCK_FIELDS]
+        + [(n, ctypes.c_int) for n in ("force", "nfeat", "gate", "gate_nb")]
+        + [(n, ctypes.c_float) for n in ("gate_c", "gate_eps", "spacing", "occupancy")]
+        + [("lg_groups", ctypes.c_float * 3)]
+        + [(n, ctypes.c_uint64 * MAXL if n in ("cforce", "fiW", "fib") else ctypes.c_uint64)
+           for n in ("feat", "cforce", "gq2", "fiW", "fib")]
     )
 
 
@@ -95,9 +103,26 @@ def network_shape(config, state_dict=None):
         if f"levels.{len(factors) - 1}.back.weight" not in state_dict or f"levels.{len(factors)}.back.weight" in state_dict:
             problems.append("level count != state dict")
         if f"levels.0.blocks.{rounds - 1}.norm1.weight" not in state_dict: problems.append("rounds != state dict")
+    force, gate, _, _ = engine_options(config)
+    if config.get("preconditioned"): problems.append("preconditioned head not supported")
+    if force not in ("", "basic", "full"): problems.append(f"force_features {force!r}")
+    elif state_dict is not None and not problems:
+        inputs = 6 + (NODE_FORCE_FEATURES[force] + 2 * len(factors) if force else 0)
+        if state_dict["input_encoder.0.weight"].shape[1] != inputs: problems.append("encoder inputs != state dict")
+        if bool(force) != ("levels.0.force_in.weight" in state_dict): problems.append("force_in != state dict")
+    if gate < 0: problems.append("residual_gate < 0")
     if problems:
         raise ValueError(f"engine cannot run network shape {config}: " + "; ".join(problems))
     return width, factors, rounds
+
+
+def engine_options(config):
+    """(force_features "" / "basic" / "full", residual gate constant (0 = off), gate_neighborhood, reset_history): the
+    options a FluidEngine is built with (load_weights keeps them; another set needs a new engine)."""
+    config = config or {}
+    force = config.get("force_features") or ""
+    return ("full" if force is True else force, float(config.get("residual_gate") or 0.0),
+            bool(config.get("gate_neighborhood")), bool(config.get("reset_history")))
 
 
 def supports(config):
@@ -125,9 +150,14 @@ class FluidEngine:
         self.width, self.level_factors, self.rounds = width, factors, rounds = network_shape(config, state_dict)
         self.nlev = nlev = len(factors)
         self.initial_scale = (config or {}).get("initial_scale", 1e-4)
+        self.options = engine_options(config)
+        self.force, self.gate, self.gate_nb, self.reset_history = self.options
+        self.nfeat = NODE_FORCE_FEATURES[self.force] if self.force else 0
+        self.inputs = 6 + (self.nfeat + 2 * nlev if self.force else 0)
+        eks = (self.inputs + 15) // 16
         self.scene = scene
         self.device = torch.device(device)
-        self.module = Module(compile_ptx(_source(), {**(defines or {}), "WIDTH": width}, ARCH))
+        self.module = Module(compile_ptx(_source(), {**(defines or {}), "WIDTH": width, "EKS": eks}, ARCH))
         sp = SimParams.from_scene(scene)
         self.sim_params = sp
         x0, v0 = scene.initial_state(torch.Generator().manual_seed(0))
@@ -214,8 +244,10 @@ class FluidEngine:
             buf(f"crank{L}", (items,), i32)
             buf(f"cnum{L}", (cmax,))
             buf(f"cmean{L}", (cmax, width))
-            if rounds > 1:
+            if rounds > 1 or self.force:
                 buf(f"cx{L}", (cmax, width))
+            if self.force:
+                buf(f"cforce{L}", (cmax, 16))       # kernels.cu CFS
             buf(f"cdelta{L}", (cmax, width))
             buf(f"cy{L}", (rounds, cmax, width), f16)
         self.ctotal = offset
@@ -230,6 +262,10 @@ class FluidEngine:
         for name in ("y0", "h2", "y4"):
             buf(name, (n, width), f16)
         buf("red", (max(128, 8 + width),))
+        if self.force:
+            buf("feat", (n, 16 * eks))
+        if self.force or self.gate:
+            buf("gq2", (n,))
         self._load_weights(state_dict)
 
         p = _Params()
@@ -261,6 +297,12 @@ class FluidEngine:
         for m, (_, mass, _) in enumerate(MATERIALS):
             p.mat_mass[m], p.mat_visc[m] = mass, material_visc[m] / dt
         p.imm = sp.immiscibility * sp.k if self.material is not None else 0.0
+        p.force, p.nfeat = {"": 0, "basic": 1, "full": 2}[self.force], self.nfeat
+        p.gate, p.gate_nb, p.gate_c = int(bool(self.gate)), int(self.gate_nb), self.gate
+        p.gate_eps, p.spacing = 1e-6 * sp.spacing, sp.spacing
+        p.occupancy = math.pi * (sp.h / sp.spacing) ** 2 - 1.0
+        for g, value in enumerate((GRAVITY * dt * dt / sp.spacing, sp.k * dt * dt / sp.spacing ** 2, sp.kw * dt * dt)):
+            p.lg_groups[g] = math.log10(value)
         def ptr(name):
             t = self.buffers.get(name, self.weights.get(name))
             return 0 if t is None else t.data_ptr()
@@ -274,6 +316,9 @@ class FluidEngine:
                 setattr(p, field, ptr(field))
         if nlev == 1:
             p.dtot = ptr("cdelta0")
+        p.feat, p.gq2 = ptr("feat"), ptr("gq2")
+        for L in range(nlev):
+            p.cforce[L], p.fiW[L], p.fib[L] = ptr(f"cforce{L}"), ptr(f"fiW{L}"), ptr(f"fib{L}")
         for b in range(self.blocks):
             for name in _BLOCK_FIELDS:
                 setattr(p, f"blk{b}_{name}", self.weights[f"blk{b}_{name}"].data_ptr())
@@ -295,9 +340,10 @@ class FluidEngine:
         def frag(name):
             return pack_fragments(sd[name].to(dev))
 
-        # first layer 6 -> width on tensor cores: K padded to 16, weight split into fp16 hi + lo parts
-        e1 = torch.zeros(width, 16, device=dev)
-        e1[:, :6] = f("input_encoder.0.weight")
+        # first layer (6 base + force-feature inputs) -> width on tensor cores: K padded to a multiple of 16, weight
+        # split into fp16 hi + lo parts
+        e1 = torch.zeros(width, (self.inputs + 15) // 16 * 16, device=dev)
+        e1[:, :self.inputs] = f("input_encoder.0.weight")
         e1_lo = e1 - e1.half().float()
         w["e1W"], w["e1Wlo"], w["e1b"] = pack_fragments(e1), pack_fragments(e1_lo), f("input_encoder.0.bias")
         w["e2W"], w["e2b"] = frag("input_encoder.2.weight"), f("input_encoder.2.bias")
@@ -308,6 +354,8 @@ class FluidEngine:
         w["s2w"], w["s2b"] = f("scale_head.2.weight"), f("scale_head.2.bias")
         for L in range(self.nlev):
             w[f"backW{L}"], w[f"backb{L}"] = frag(f"levels.{L}.back.weight"), f(f"levels.{L}.back.bias")
+            if self.force:
+                w[f"fiW{L}"], w[f"fib{L}"] = f(f"levels.{L}.force_in.weight"), f(f"levels.{L}.force_in.bias")
         # block order of kernels.cu Params.blk: fine, level L round r at 1 + L * rounds + r, post
         prefixes = (["blocks.0."] + [f"levels.{L}.blocks.{r}." for L in range(self.nlev) for r in range(self.rounds)]
                     + ["post."])
@@ -409,6 +457,9 @@ class FluidEngine:
         self._sort(1)
         m.launch("k_reorder_gather", self._blocks(self.n), 256)
         m.launch("k_prepare", self._blocks(self.n), 256, 1)
+        if self.reset_history:   # network_update: previous gradient / update zeroed at a step's first iteration
+            m.memset32(self.buffers["lg"])
+            m.memset32(self.buffers["lu"])
         if self.use_visc:
             self._sort(1)
             m.launch("k_neighbours", self._blocks(self.n), 256, 1)
@@ -426,7 +477,11 @@ class FluidEngine:
         stages = [
             ("sort", lambda: self._sort(0)),
             ("neighbours", lambda: m.launch("k_neighbours", nb, 256, 0)),
-            ("gradient", lambda: m.launch("k_gradient", nb, 256)),
+            ("gradient", lambda: m.launch("k_force" if self.force or self.gate else "k_gradient", nb, 256)),
+        ]
+        if self.force:
+            stages.append(("force_nodes", lambda: m.launch("k_force_nodes", nb, 256)))
+        stages += [
             ("encode", lambda: m.launch(f"k_encode_{fw}", tiles, T)),
             ("members", self._members),
             ("block_fine", lambda: m.launch(f"k_block_fine_{fw}", tiles, T)),

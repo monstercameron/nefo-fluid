@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE.parent / "sim"))
 from bench import SCENES, isolated_fraction, load_network  # noqa: E402
 from optimizer import History  # noqa: E402
 from solver import Episode, learned_iteration, learned_step  # noqa: E402
+from sweep import make_stepper  # noqa: E402
 from engine import FluidEngine  # noqa: E402
 import scenarios  # noqa: E402
 
@@ -151,6 +152,9 @@ def main():
     parser.add_argument("--coarse-warps", type=int, choices=(1, 2, 4), help="force warps per coarse GNN tile")
     parser.add_argument("--scenario", default="", help="a sim/scenarios.py scenario instead of --scene")
     parser.add_argument("--count", type=int, default=1800, help="particles of a --scenario")
+    parser.add_argument("--k-water", type=float, default=None,
+                        help="stiffness k (train.py --k-water); default the checkpoint's train_config k_water, 0 = scene's")
+    parser.add_argument("--jacobi", type=int, default=0, help="Jacobi finish iterations per rollout step (viewer K+J)")
     args = parser.parse_args()
     device = torch.device("cuda")
     torch.manual_seed(0)
@@ -163,10 +167,14 @@ def main():
         factor = (scene.dt * args.hz) ** -2
         scene = replace(scene, dt=1.0 / args.hz, stiffness_ratio=scene.stiffness_ratio * factor,
                         wall_ratio=scene.wall_ratio * factor)
+    k_water = args.k_water if args.k_water is not None else (checkpoint.get("train_config") or {}).get("k_water")
+    if k_water:   # as viewer3d/server.py: the stiffness the checkpoint was trained at
+        scene = replace(scene, stiffness_ratio=k_water * scene.dt ** 2 / scene.spacing ** 2)
     engine = FluidEngine(checkpoint["network"], scene, config=checkpoint["config"])
     if args.fine_warps: engine.tile_warps["fine"] = args.fine_warps
     if args.coarse_warps: engine.tile_warps["coarse"] = args.coarse_warps
-    print(json.dumps({"weights": args.weights, "config": checkpoint["config"], "tile_warps": engine.tile_warps}))
+    print(json.dumps({"weights": args.weights, "config": checkpoint["config"], "tile_warps": engine.tile_warps,
+                      "k_water": k_water, "particles": engine.n, "jacobi": args.jacobi}))
 
     # 1. single iterations
     ep = Episode(scene, device, generator=torch.Generator().manual_seed(0))
@@ -192,16 +200,16 @@ def main():
     spacing = scene.spacing
     traj = []
     ref_series, eng_series, twin_series = [], [], []
+    reference_step = make_stepper(network, args.iterations, args.jacobi, 0.0)
     for step in range(1, args.steps + 1):
         if scenario is not None and scenario.moving:   # moving walls: pose at the end of this step, for all three
             rows = scenario.obstacles_at(step * scene.dt)
             ref.node_fields().set_obstacles(rows)
             twin.node_fields().set_obstacles(rows)
             engine.set_obstacles(rows)
-        with torch.no_grad():
-            learned_step(network, ref, args.iterations)
-            learned_step(network, twin, args.iterations)
-        engine.step(args.iterations)
+        reference_step(ref)
+        reference_step(twin)
+        engine.step(args.iterations, args.jacobi)
         xe = engine.positions()
         err = float((xe - ref.x).abs().max() / spacing)
         if step in (1, 2, 5) or step % 10 == 0:

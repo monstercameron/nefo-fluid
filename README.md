@@ -19,6 +19,28 @@ particle fluid. It contains:
 > **Paper (working draft), read online:** **https://monstercameron.github.io/nefo-fluid/** (source: [`docs/index.html`](docs/index.html), GitHub Pages from `docs/`).
 > **Raw history:** [`DEVLOG.md`](DEVLOG.md). **Reproducible tables:** [`BENCHMARKS.md`](BENCHMARKS.md).
 
+## Update, 14 December 2026
+
+The paper's [update section](https://monstercameron.github.io/nefo-fluid/#update-2026-12-14) and
+[`NEXT_STEPS.md`](NEXT_STEPS.md) have the details.
+
+**Classical solvers now meet the real-time water targets.**
+- The [3D fish tank](https://monstercameron.github.io/nefo-fluid/demo/tank3d_flip.html) runs a MAC-grid FLIP/APIC
+  solver in WGSL at a steady 60 fps:
+  - slosh period within 1% of theory, decaying in 39–67 s;
+  - floating bodies at the Archimedes draft within 0.4 mm;
+  - crater-and-droplet splashes.
+- Tuned 2D PBF passes the water gates at 1.2–1.6 ms with 10K particles.
+
+**The best learned model is the first to keep a still pool calm.** `ffC-full-nbhd` (force features + neighbourhood
+residual gate) settles at 0.041 m/s, against 0.6 m/s for every earlier checkpoint. It runs on the PTX engine. But:
+- it passes on only 2 of 3 seeds;
+- it over-damps waves, with the U-tube 28–63% slow;
+- it is not yet faster than tuned PBF at equal quality.
+
+**The learned pieces inside classical solvers don't pay yet.** The PBF λ warm start is a no-go at 5K, and the FLIP
+pressure solve is already cheap at shipping grids. Scale (100K–1M particles) is the remaining opening.
+
 ## North star
 
 | | target |

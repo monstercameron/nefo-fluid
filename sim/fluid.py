@@ -122,7 +122,8 @@ def obstacle_sdf_rows(x: torch.Tensor, rows: torch.Tensor) -> torch.Tensor:
     lx, ly = ce * (px - a) + se * (py - b), -se * (px - a) + ce * (py - b)
     qx, qy = lx.abs() - c, ly.abs() - d
     outside = (qx.clamp_min(0).square() + qy.clamp_min(0).square() + 1e-30).sqrt()
-    box = outside + torch.maximum(qx, qy).clamp_max(0)
+    inside = torch.maximum(qx, qy)
+    box = torch.where(inside > 0, outside, inside)   # on a face (d = 0, where the clamp projects) the face normal
     # capsule: segment (a, b) -> (c, d), radius e
     bx, by = c - a, d - b
     ax, ay = px - a, py - b

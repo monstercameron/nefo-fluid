@@ -5,7 +5,9 @@
 Same design as nedo/nn/network.py: per-node features are the current gradient, the previous
 gradient and the previous update (3 x D numbers, scale-normalized and soft-clipped); one
 mean-aggregation message-passing block; a per-node direction head and a per-episode, per-axis
-log step-size controller. The network never sees positions, densities or material constants.
+log step-size controller. The network never sees positions, densities or material constants
+(unless --force-features: then it also sees every force term as a dimensionless step in spacings, the local
+conditioning, its compression, boundary distance and move, and every coarse cell's force balance).
 Several episodes are packed into one graph; `segment` maps every node to its episode.
 """
 
@@ -201,6 +203,47 @@ def features(gradient, history_gradient, history_update, log_scale, packed: Pack
     ), dim=-1)
 
 
+FORCE_TERMS = ("inertia", "density", "walls", "viscosity", "interface")
+STEP_UNIT = 1e-3          # --force-features displacements: asinh(value / 1e-3 spacings)
+COMPRESSION_UNIT = 0.01   # --force-features compression-like scalars: asinh(value / 0.01)
+# per node, "basic": u_t (5 x D), asinh C, C > 0, wall-aware fullness, boundary distance, normal (D), move (D),
+# pressure gradient (D), divergence; "full" adds q_t (5 x D), log10 conditioning, 4 diagonal shares, 4 dimensionless
+# groups and the density rate
+NODE_FORCE_FEATURES = {"basic": 2 * len(FORCE_TERMS) + 2 + 1 + 1 + 3 * DIM + 1,      # = 21
+                       "full": 4 * len(FORCE_TERMS) + 2 + 1 + 1 + 3 * DIM + 1 + 1 + 4 + 4 + 1}   # = 41
+CELL_FORCE_FEATURES = DIM * (len(FORCE_TERMS) + 1) + 1   # pooled u_t, u_total, C+
+
+
+def force_feature_count(levels, feature_set="full"):
+    """Extra node inputs with --force-features: NODE_FORCE_FEATURES plus the node's cell u_total at every level."""
+    return NODE_FORCE_FEATURES[feature_set] + DIM * levels
+
+
+def force_features(node, cell, packed: Packed):
+    """--force-features (owner 2026-12-14, "the solver can see all the forces"; units per Gemini round 7).
+
+    Every force term g_t is a dimensionless displacement in particle spacings, so the inputs mean the same thing
+    at any k, dt and resolution, and stay absolute (a settled pool reads ~0, a dam break ~0.1-1):
+      q_t = -g_t / (D s)          the local Newton step of the term (D: the Gauss-Newton diagonal)
+      u_t = -g_t dt^2 / (m s)     the free-flight step of the term (gravity reads g dt^2 / s ~ 0.2-0.5)
+    both as asinh(value / STEP_UNIT). "basic" set: u_t, asinh(C / 0.01) and C > 0, neighbours / full + wall fill
+    (< 1 only at a free surface), the boundary distance in spacings and its normal, this step's move in spacings, and
+    two kernel-gradient channels (the C+ gradient and the divergence of the move), asinh(value / 0.01). "full" adds
+    the compliance (q_t, log10(D dt^2 / m) and the diagonal shares D_t / D: why a node is stiff), the dimensionless
+    groups log10 of G = g dt^2/s, R = k dt^2/s^2, R_w = k_w dt^2 and nu dt sum_j w_ij / m, and the density rate.
+    node: (N, NODE_FORCE_FEATURES[set]), already scaled (solver.force_inputs); cell: (N, CELL_FORCE_FEATURES) linear
+    quantities (u_t, u_total, C+) pooled into every coarse cell before the asinh, so equal and opposite interior
+    pair forces cancel and the cell sees its net force balance. Returns the node inputs (N, force_feature_count)
+    and, per coarse level, the cell inputs (C, CELL_FORCE_FEATURES)."""
+    parts, cells = [node], []
+    for level in packed.levels:
+        pooled = level.pool(cell)
+        cells.append(torch.cat((torch.asinh(pooled[:, :-1] / STEP_UNIT),
+                                torch.asinh(pooled[:, -1:] / COMPRESSION_UNIT)), -1))
+        parts.append(cells[-1][:, -1 - DIM:-1][level.cluster])
+    return torch.cat(parts, -1), cells
+
+
 class MeanGraphBlock(nn.Module):
     def __init__(self, width):
         super().__init__()
@@ -217,15 +260,19 @@ class MeanGraphBlock(nn.Module):
 class CoarseLevel(nn.Module):
     """Pool node features into cells, pass messages between cells, add the result back to the nodes."""
 
-    def __init__(self, width, rounds):
+    def __init__(self, width, rounds, extra_inputs=0):
         super().__init__()
+        # --force-features: the cell's pooled forces, encoded and added to the pooled hidden state
+        self.force_in = nn.Linear(extra_inputs, width) if extra_inputs else None
         self.blocks = nn.ModuleList(MeanGraphBlock(width) for _ in range(rounds))
         self.back = nn.Linear(width, width)
         nn.init.zeros_(self.back.weight)
         nn.init.zeros_(self.back.bias)
 
-    def forward(self, x, level: Level):
+    def forward(self, x, level: Level, extra=None):
         coarse = level.pool(x)
+        if self.force_in is not None:
+            coarse = coarse + self.force_in(extra)
         for block in self.blocks:
             coarse = block(coarse, level.graph)
         return x + self.back(coarse)[level.cluster]
@@ -248,13 +295,15 @@ def residual_gate(update, step, c, graph: Graph | None, eps):
 
 class LearnedOptimizer(nn.Module):
     def __init__(self, width=96, depth=1, initial_scale=1e-4, weighted=False, level_factors=(), coarse_rounds=2,
-                 reset_history=False, residual_gate=0.0, gate_neighborhood=False, preconditioned=False):
+                 reset_history=False, residual_gate=0.0, gate_neighborhood=False, preconditioned=False,
+                 force_features=False):
         super().__init__()
         self.config = {"width": width, "depth": depth, "initial_scale": initial_scale, "weighted": weighted,
                        "level_factors": list(level_factors), "coarse_rounds": coarse_rounds}
         # Round-5 options; written to the config only when on, so older readers see an unchanged config.
         for key, value in (("reset_history", reset_history), ("residual_gate", residual_gate),
-                           ("gate_neighborhood", gate_neighborhood), ("preconditioned", preconditioned)):
+                           ("gate_neighborhood", gate_neighborhood), ("preconditioned", preconditioned),
+                           ("force_features", "full" if force_features is True else force_features)):
             if value:
                 self.config[key] = value
         self.initial_scale = initial_scale
@@ -264,13 +313,19 @@ class LearnedOptimizer(nn.Module):
         self.residual_gate = float(residual_gate)     # 0 = off; else the gate constant c
         self.gate_neighborhood = bool(gate_neighborhood)
         self.preconditioned = bool(preconditioned)
+        # --force-features set: "" (off), "basic" or "full" (True, from the first version, means "full")
+        self.force_features = "full" if force_features is True else (force_features or "")
         self.normalize = True        # NormalizeSegments on the outputs (off with train.py --norm-floor)
+        self.bf16 = False            # BF16 autocast of this module only (train.py --bf16); inputs and outputs fp32
         self.segment_weight = None   # training only: per-episode gradient weights (B,), see ScaleSegments
         self.level_factors = tuple(level_factors)
-        self.levels = nn.ModuleList(CoarseLevel(width, coarse_rounds) for _ in level_factors)
+        cell_inputs = CELL_FORCE_FEATURES if force_features else 0
+        self.levels = nn.ModuleList(CoarseLevel(width, coarse_rounds, cell_inputs) for _ in level_factors)
         # V-cycle post-smoothing: one fine block after the coarse corrections are added back.
         self.post = MeanGraphBlock(width) if level_factors else None
         inputs = 3 * DIM + 1 if preconditioned else 3 * DIM
+        if force_features:
+            inputs += force_feature_count(len(level_factors), self.force_features)
         self.input_encoder = nn.Sequential(nn.Linear(inputs, width), nn.SiLU(), nn.Linear(width, width))
         self.blocks = nn.ModuleList(MeanGraphBlock(width) for _ in range(depth))
         self.output_norm = nn.LayerNorm(width)
@@ -297,8 +352,10 @@ class LearnedOptimizer(nn.Module):
             value = ScaleSegments.apply(value, segment, self.segment_weight)
         return NormalizeSegments.apply(value, segment, count) if self.normalize else value
 
-    def forward(self, feats, previous_log_scale, packed: Packed, newton_step=None, spacing=None):
+    def forward(self, feats, previous_log_scale, packed: Packed, newton_step=None, spacing=None, cell_inputs=None):
         """Returns per-node updates (N, D) and the new per-episode log step scales (B, D).
+
+        cell_inputs: with --force-features, one (C, CELL_FORCE_FEATURES) tensor per level (force_features).
 
         newton_step: q = D^-1 g per node (detached), needed by the residual gate and the preconditioned head
         (which moves along p = -q); spacing: per-node particle spacing (gate epsilon)."""
@@ -306,8 +363,8 @@ class LearnedOptimizer(nn.Module):
         hidden = self.input_encoder(feats)
         for block in self.blocks:
             hidden = block(hidden, packed.graph)
-        for module, level in zip(self.levels, packed.levels):
-            hidden = module(hidden, level)
+        for index, (module, level) in enumerate(zip(self.levels, packed.levels)):
+            hidden = module(hidden, level, None if cell_inputs is None else cell_inputs[index])
         if self.post is not None:
             hidden = self.post(hidden, packed.graph)
         hidden = self.output_norm(hidden)

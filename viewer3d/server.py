@@ -64,7 +64,7 @@ from bodies2d import Bodies, Coupler, unpack  # noqa: E402
 import scenarios  # noqa: E402  # scenarios (sim/scenarios.py: gallery, obstacles, materials, recycling)
 
 try:
-    from engine import FluidEngine, network_shape, supports as engine_shape_supported  # noqa: E402
+    from engine import FluidEngine, engine_options, network_shape, supports as engine_shape_supported  # noqa: E402
     ENGINE_IMPORT_ERROR = None
 except Exception as error:  # engine unavailable: every checkpoint runs on the PyTorch stepper
     FluidEngine = None
@@ -94,7 +94,7 @@ MAX_SLOTS = 4
 SEED = 0
 DEFAULT_CHECKPOINT = "runs/fleet/v6-game/weights.pt"
 CHECKPOINT_GLOBS = ("runs/*/weights*.pt", "runs/fleet/*/weights*.pt", "runs/*-init.pt")
-SCENE_KINDS = ("dambreak", "drop", "double")
+SCENE_KINDS = ("dambreak", "drop", "double", "pool")
 COUNTS = (1800, 5000, 10000, 20000)
 ITERATIONS = (3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50)   # learned iterations per 60 Hz step (UI choices)
 STEPPERS = ("engine", "torch", "reference", "pbf")
@@ -123,6 +123,8 @@ CAPTURE_LOCK = threading.Lock()   # one capture at a time
 
 
 def base_scene(kind):
+    if kind == "pool":     # energy_bench "pool": a still 1.6 m x 0.25 m tank, the calm fish-tank test
+        return Scene(tank_width=1.6, blocks=[(0.0, 0.0, 1.6, 0.25, 0.0, 0.0)], spacing=0.0133, jitter=0.01)
     if kind == "double":   # train.random_scene "double": two dams at both walls
         return Scene(tank_width=1.6, blocks=[(0.0, 0.0, 0.32, 0.5, 0.0, 0.0), (1.28, 0.0, 0.32, 0.5, 0.0, 0.0)],
                      spacing=0.0133, jitter=0.05)
@@ -456,31 +458,39 @@ class Runner(threading.Thread):
             checkpoint = load_checkpoint(spec["checkpoint"])
             config = checkpoint["config"]
             self.mode = "torch"
+            scene = self.scene
+            k_water = (checkpoint.get("train_config") or {}).get("k_water")
+            if k_water:   # the stiffness the checkpoint was trained and benchmarked at (train.py --k-water)
+                scene = replace(scene, stiffness_ratio=k_water * scene.dt ** 2 / scene.spacing ** 2)
+                self.note = f"k_water {k_water:g} (its training stiffness)"
             if spec["stepper"] == "engine" and engine_supports(config):
                 try:
                     e = self.engine
                     if e is not None and self.engine_checkpoint != spec["checkpoint"]:
                         width, factors, rounds = network_shape(config, checkpoint["network"])
-                        if (e.width, tuple(e.level_factors), e.rounds) == (width, tuple(factors), rounds):
+                        if ((e.width, tuple(e.level_factors), e.rounds, e.options) ==
+                                (width, tuple(factors), rounds, engine_options(config))
+                                and e.scene.stiffness_ratio == scene.stiffness_ratio):
                             e.load_weights(checkpoint["network"])   # same shape: hot swap, CUDA graphs stay valid
                         else:
-                            self.release_engine()                   # other width, levels or rounds: a new engine
+                            self.release_engine()   # other width, levels, rounds, options or stiffness: a new engine
                     if self.engine is None:
-                        self.engine = FluidEngine(checkpoint["network"], self.scene, config=config)
+                        self.engine = FluidEngine(checkpoint["network"], scene, config=config)
                     self.engine_checkpoint = spec["checkpoint"]
                     self.mode = "engine"
                 except Exception as error:
                     self.release_engine()
                     self.note = f"engine failed ({error!r}): PyTorch slow path"
             elif spec["stepper"] == "engine":
-                self.note = (ENGINE_IMPORT_ERROR or
-                             f"slow path: the PTX engine does not run this shape ({shape_text(config)})")
+                self.note = "; ".join(filter(None, [ENGINE_IMPORT_ERROR or f"slow path: the PTX engine does not run "
+                                                    f"this shape ({shape_text(config)})", self.note]))
             if self.mode == "torch":
                 if self.network_checkpoint != spec["checkpoint"]:
                     self.network = LearnedOptimizer(**config).to(DEVICE).eval()
                     self.network.load_state_dict(checkpoint["network"])
                     self.network_checkpoint = spec["checkpoint"]
-                self.ep = self.ep or Episode(self.scene, DEVICE, generator=torch.Generator().manual_seed(SEED))
+                if self.ep is None or self.ep.scene.stiffness_ratio != scene.stiffness_ratio:
+                    self.ep = Episode(scene, DEVICE, generator=torch.Generator().manual_seed(SEED))
         if state is not None:
             self.load_state(state)
         print(json.dumps({"slot": self.slot, "event": "configure", "mode": self.mode, **spec,

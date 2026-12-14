@@ -16,10 +16,12 @@ import torch
 
 from fluid import (
     GRAVITY, MAX_MOVE, NodeFields, Params, Scene, StepData, build_pairs, compression, gauss_newton_diagonal,
-    initial_guess, inertial_target, packed_clamp_box, packed_energy, pair_weights, truncate_moves,
-    walls_fill_gradient,
+    initial_guess, inertial_target, obstacle_distance, packed_clamp_box, packed_energy, pair_weights,
+    truncate_moves, walls_fill, walls_fill_gradient, wendland,
 )
-from optimizer import History, Packed, features, preconditioned_features
+from optimizer import (
+    COMPRESSION_UNIT, STEP_UNIT, History, Packed, features, force_features, preconditioned_features, soft_clip,
+)
 
 
 class Episode:
@@ -133,6 +135,146 @@ def offsets_of(sizes):
     return offsets
 
 
+# 2D Wendland C2 kernel gradient: grad_i W_ij = WENDLAND_GRADIENT / h^4 (1 - q)^3 (x_i - x_j)
+WENDLAND_GRADIENT = -140.0 / math.pi
+
+
+def force_split(x, step, f):
+    """--force-features (owner 2026-12-14; reworked after Gemini round 7): everything the features need, from ONE
+    forward and ONE backward pass that replace the packed_energy gradient pass of the iteration.
+
+    The energy is fluid.packed_energy's, written out term by term, with every term on its own leaf copy of x so one
+    backward returns each term's gradient separately (runs/debug/r6_force_check.py checks the energies, the summed
+    gradient and the diagonal against packed_energy / gauss_newton_diagonal to fp32 precision). Returns a dict:
+      energy (B,), gradient (N, D)           as packed_energy and its autograd gradient
+      terms   5 x (N, D)                      FORCE_TERMS gradients: inertia M(x - x~)/dt^2 (carries gravity),
+                                              density k (C + lambda/k)+ grad C (wall fill included), walls (tank and
+                                              obstacle penalties, moving obstacles where they are now), viscosity,
+                                              interface (immiscibility)
+      diagonal 4 x (N, D)                     Gauss-Newton diagonal per term: inertia, density, walls, viscosity
+                                              (their sum is gauss_newton_diagonal)
+      compression, fill, neighbours (N,)      C, the wall/obstacle kernel fill, neighbours within h
+      distance (N,), normal (N, D)            nearest tank wall or obstacle and its outward normal
+      pressure_gradient (N, D), divergence (N,)  sum_j (C+_j - C+_i) grad_i W_ij / rho0 and sum_j (d_j - d_i) .
+                                              grad_i W_ij / rho0 (d = this step's move), both times s: dimensionless"""
+    x = x.detach()
+    i, j = step.pairs[:, 0], step.pairs[:, 1]
+    xd, xf, xw, xv, xi, xb = (x.clone().requires_grad_(True) for _ in range(6))
+    r = 0.5 * f.spacing
+    with torch.enable_grad():
+        w = wendland((xd[i] - xd[j]).square().sum(-1), f.h[i])
+        rho = wendland(torch.zeros_like(f.h), f.h).index_add(0, i, w).index_add(0, j, w)
+        c = rho / f.rho0 + walls_fill(xd, f) - 1.0
+        density = 0.5 * f.k * (c + step.pressure / f.k).clamp_min(0).square()
+        fill = walls_fill(xf, f)
+        walls = ((r - xw[:, 0]).clamp_min(0).square() + (r - (f.tank_width - xw[:, 0])).clamp_min(0).square()
+                 + (r - xw[:, 1]).clamp_min(0).square())
+        obstacle = None
+        if f.obstacles is not None:
+            obstacle = obstacle_distance(xw, f)
+            walls = walls + (r - obstacle).clamp_min(0).square()
+        walls = 0.5 * f.kw * walls
+        d = xv - step.start
+        rate = f.viscosity / f.dt
+        pair_rate = rate[i] if f.mass is None else 0.5 * (rate[i] + rate[j])
+        viscosity = 0.5 * pair_rate * step.pair_weight * (d[i] - d[j]).square().sum(-1)
+        interface = None
+        if f.immiscibility is not None:
+            unlike = (f.material[i] != f.material[j]).to(x.dtype)
+            shape = wendland((xi[i] - xi[j]).square().sum(-1), f.h[i]) / wendland(torch.zeros_like(f.h[i]), f.h[i])
+            interface = 0.5 * f.immiscibility[i] * unlike * shape.square()
+        distance = torch.stack((xb[:, 0], f.tank_width - xb[:, 0], xb[:, 1])).min(0).values
+        if f.obstacles is not None:
+            distance = torch.minimum(distance, obstacle_distance(xb, f))
+        total = density.sum() + fill.sum() + walls.sum() + viscosity.sum() + distance.sum()
+        if interface is not None:
+            total = total + interface.sum()
+        g_density, g_fill, g_walls, g_viscosity, g_interface, normal = torch.autograd.grad(
+            total, (xd, xf, xw, xv, xi, xb), allow_unused=True, materialize_grads=True)
+    mass = torch.ones_like(f.h) if f.mass is None else f.mass
+    inv_dt2 = 1.0 / f.dt.square()
+    g_inertia = (mass * inv_dt2)[:, None] * (x - step.inertial)
+    terms = (g_inertia, g_density, g_walls, g_viscosity, g_interface)
+    gradient = sum(terms)
+    per_node = 0.5 * mass * inv_dt2 * (x - step.inertial).square().sum(-1) + density + walls
+    pair_energy = viscosity if interface is None else viscosity + interface
+    per_node = per_node.detach().index_add(0, i, pair_energy.detach())
+    energy = per_node.new_zeros(f.count).index_add(0, f.segment, per_node)
+    # Gauss-Newton diagonal per term (as fluid.gauss_newton_diagonal, with the kernel gradient written out)
+    c = c.detach()
+    rij = x[i] - x[j]
+    q = ((rij.square().sum(-1) + 1e-30).sqrt() / f.h[i]).clamp_max(1.0)
+    grad_w = (WENDLAND_GRADIENT / f.h[i] ** 4 * (1 - q) ** 3 / f.rho0[i])[:, None] * rij
+    active = ((c + step.pressure / f.k) > 0).to(x.dtype)
+    own = torch.zeros_like(x).index_add(0, i, grad_w).index_add(0, j, -grad_w) + g_fill
+    cross = torch.zeros_like(x).index_add(0, i, active[j, None] * grad_w.square())
+    cross = cross.index_add(0, j, active[i, None] * grad_w.square())
+    d_density = f.k[:, None] * (active[:, None] * own.square() + cross)
+    links = torch.zeros_like(f.k).index_add(0, i, step.pair_weight).index_add(0, j, step.pair_weight)
+    d_viscosity = (f.viscosity / f.dt * links)[:, None].expand_as(x)
+    d_walls = torch.stack((((x[:, 0] < r) | (x[:, 0] > f.tank_width - r)).to(x.dtype),
+                           (x[:, 1] < r).to(x.dtype)), 1) * f.kw[:, None]
+    if obstacle is not None:
+        d_walls = d_walls + (obstacle.detach() < r).to(x.dtype)[:, None] * f.kw[:, None]
+    d_inertia = (mass * inv_dt2)[:, None].expand_as(x)
+    # neighbours within h, and the directional channels
+    near = (q < 1.0).to(x.dtype)
+    neighbours = torch.zeros_like(f.h).index_add(0, i, near).index_add(0, j, near)
+    s = f.spacing
+    plus = c.clamp_min(0)
+    push = (plus[j] - plus[i])[:, None] * grad_w
+    pressure_gradient = (torch.zeros_like(x).index_add(0, i, push).index_add(0, j, push)) * s[:, None]
+    move = (x - step.start) / s[:, None]
+    flow = ((move[j] - move[i]) * grad_w).sum(-1)
+    divergence = torch.zeros_like(f.h).index_add(0, i, flow).index_add(0, j, flow) * s
+    return {"energy": energy, "gradient": gradient, "terms": terms,
+            "diagonal": (d_inertia, d_density, d_walls, d_viscosity),
+            "compression": c, "fill": fill.detach(), "fill_gradient": g_fill, "links": links,
+            "neighbours": neighbours, "distance": distance.detach(),
+            "normal": normal, "move": move, "pressure_gradient": pressure_gradient, "divergence": divergence}
+
+
+def force_inputs(split, step, f, full=True):
+    """--force-features node inputs (N, NODE_FORCE_FEATURES[set]) and the linear per-node quantities pooled into
+    the coarse cells (N, CELL_FORCE_FEATURES) - see optimizer.force_features for the units. full=False is the
+    "basic" set (forces as free-flight steps u_t, particle state, kernel-gradient channels); full adds the local
+    compliance (q_t, log10 D dt^2/m, diagonal shares), the dimensionless groups and the density rate."""
+    mass = torch.ones_like(f.h) if f.mass is None else f.mass
+    s = f.spacing[:, None]
+    dt2 = f.dt.square()
+    inertial = [-t * (dt2 / mass)[:, None] / s for t in split["terms"]]                   # u_t, spacings
+    c = split["compression"]
+    occupancy = math.pi * (f.h / f.spacing).square() - 1.0
+    node = [torch.asinh(t / STEP_UNIT) for t in inertial] + [
+        torch.asinh(c / COMPRESSION_UNIT)[:, None],
+        (c > 0).to(c.dtype)[:, None],
+        (split["neighbours"] / occupancy + split["fill"])[:, None],
+        (split["distance"] / f.spacing).clamp(-2.0, 8.0)[:, None],
+        split["normal"],
+        soft_clip(split["move"]),
+        torch.asinh(split["pressure_gradient"] / COMPRESSION_UNIT),
+        torch.asinh(split["divergence"] / COMPRESSION_UNIT)[:, None],
+    ]
+    if full:
+        diagonal = sum(split["diagonal"])
+        newton = [-t / (diagonal * s) for t in split["terms"]]                             # q_t, spacings
+        mean_diagonal = diagonal.mean(-1)
+        shares = torch.stack([d.mean(-1) / mean_diagonal for d in split["diagonal"]], -1)
+        # Astra round 7 2.3: G = g dt^2 / s, R = k dt^2 / s^2, R_w = k_w dt^2, viscous nu dt sum_j w_ij / m
+        groups = torch.stack((GRAVITY * dt2 / f.spacing, f.k * dt2 / f.spacing.square(), f.kw * dt2,
+                              (f.viscosity * f.dt * split["links"] / mass).clamp_min(1e-6)), -1)
+        # density rate times dt (Astra 2.4): sum_j grad W_ij . (d_i - d_j) s / rho0 + grad fill_i . d_i s (walls at rest)
+        rate = -split["divergence"] + (split["fill_gradient"] * split["move"]).sum(-1) * f.spacing
+        node += [torch.asinh(t / STEP_UNIT) for t in newton] + [
+            torch.log10(mean_diagonal * dt2 / mass)[:, None],
+            shares,
+            torch.log10(groups),
+            torch.asinh(rate / COMPRESSION_UNIT)[:, None],
+        ]
+    cell = torch.cat(inertial + [sum(inertial), c.clamp_min(0)[:, None]], -1)
+    return torch.cat(node, -1), cell
+
+
 def network_update(network, episodes, candidate, step, fields, sizes):
     """Energies before (B,), the detached gradient, and the network's update (N, D) at `candidate`.
 
@@ -141,10 +283,15 @@ def network_update(network, episodes, candidate, step, fields, sizes):
     With network.reset_history the previous gradient/update are zeroed at the first iteration of every time step
     (only this function reads the history, so this equals zeroing them in Episode.prepare_step, for every caller)."""
     device = candidate.device
-    with torch.enable_grad():
-        x = candidate.detach().requires_grad_(True)
-        before = packed_energy(x, step, fields)
-        (gradient,) = torch.autograd.grad(before.sum(), x)
+    split = None
+    if network.force_features:   # one pass gives the energy, the gradient and every feature input
+        split = force_split(candidate, step, fields)
+        before, gradient = split["energy"], split["gradient"]
+    else:
+        with torch.enable_grad():
+            x = candidate.detach().requires_grad_(True)
+            before = packed_energy(x, step, fields)
+            (gradient,) = torch.autograd.grad(before.sum(), x)
     packed = Packed.build(sizes, [e.pairs for e in episodes], device, positions=candidate.detach(), h=fields.h,
                           spacing=fields.spacing, weighted=network.weighted, level_factors=network.level_factors)
     previous = torch.stack([e.history.log_scale for e in episodes])
@@ -156,14 +303,23 @@ def network_update(network, episodes, candidate, step, fields, sizes):
     newton = None
     if network.needs_newton_step():
         with torch.no_grad():
-            newton = gradient / gauss_newton_diagonal(candidate.detach(), step, fields).clamp_min(1e-12)
+            diagonal = sum(split["diagonal"]) if split is not None else \
+                gauss_newton_diagonal(candidate.detach(), step, fields)
+            newton = gradient / diagonal.clamp_min(1e-12)
     if network.preconditioned:
         signal = -newton
         feats = preconditioned_features(signal, history("last_gradient"), history("last_update"), fields.spacing)
     else:
         signal = gradient
         feats = features(gradient, history("last_gradient"), history("last_update"), previous, packed)
-    updates, log_scales = network(feats, previous, packed, newton, fields.spacing)
+    cells = None
+    if network.force_features:
+        node, cell = force_inputs(split, step, fields, network.force_features == "full")
+        extra, cells = force_features(node, cell, packed)
+        feats = torch.cat((feats, extra), -1)
+    with torch.autocast(device.type, dtype=torch.bfloat16, enabled=network.bf16):
+        updates, log_scales = network(feats, previous, packed, newton, fields.spacing, cells)
+    updates, log_scales = updates.float(), log_scales.float()
     return before.detach(), gradient, signal, updates, log_scales
 
 
@@ -247,7 +403,7 @@ def unrolled_step(network, episodes, *, diss_weight=0.0, norm_floor=0.0, termina
     loss_terms = [None] * count
     first = torch.zeros(count, device=device)
     last = torch.zeros(count, device=device)
-    norm = torch.ones(count, device=device)
+    norm = [1.0] * count   # host floats: an in-place write to a tensor read by earlier terms breaks backward
     for k in range(max(e.budget for e in episodes)):
         active = [b for b, e in enumerate(episodes) if e.budget > k]
         group = [episodes[b] for b in active]
@@ -264,7 +420,7 @@ def unrolled_step(network, episodes, *, diss_weight=0.0, norm_floor=0.0, termina
             if k == 0:
                 first[b] = before[j]
                 if norm_floor:
-                    norm[b] = torch.clamp_min(before[j].abs(), norm_floor * e.n)
+                    norm[b] = max(float(before[j].abs()), norm_floor * e.n)
             terminal = k == e.budget - 1
             term = (terminal_weight if terminal else 0.25) * energies[j] / norm[b]
             loss_terms[b] = term if loss_terms[b] is None else loss_terms[b] + term
@@ -287,7 +443,7 @@ def unrolled_step(network, episodes, *, diss_weight=0.0, norm_floor=0.0, termina
             h_before = sum(stored_energy(start, torch.cat([e.v for e in episodes]), start_pairs, fields)[:3])
         end_pairs = torch.cat([e.pairs + o for e, o in zip(episodes, offsets)])
         h_after = sum(stored_energy(x_end, (x_end - start) / dt, end_pairs, fields)[:3])
-        hinge = (h_after - h_before).clamp_min(0) / norm
+        hinge = (h_after - h_before).clamp_min(0) / torch.tensor(norm, device=device)
         hinge_mean = float(hinge.detach().mean())
         loss_terms = [t + diss_weight * hinge[b] for b, t in enumerate(loss_terms)]
     loss = torch.stack(loss_terms).sum()

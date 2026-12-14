@@ -30,6 +30,14 @@ typedef unsigned int u32;
 #define MAXB (2 + MAXL * MAXR)
 #define NMAT 4         // materials (sim/fluid.py MATERIALS)
 #define JACOBI_ALPHA 0.1f   // sim/sweep.py JACOBI_ALPHA (k_jacobi relaxation)
+#ifndef EKS
+#define EKS 1          // k-steps (16 inputs each) of the encoder's first layer: 1 = the 6 base features only;
+#endif                 // 2 / 4 with --force-features basic / full (6 + 21 + 2 * levels, 6 + 41 + 2 * levels inputs)
+#define FK (16 * EKS)  // row stride of the force-feature input buffer (columns 0..5 unused: base features)
+#define NCF 13         // pooled cell force inputs (optimizer.CELL_FORCE_FEATURES): u_t (5 x 2), u_total (2), C+
+#define CFS 16         // cforce row stride: the NCF sums, the particle count at NCF
+#define STEP_UNIT 1e-3f          // sim/optimizer.py STEP_UNIT
+#define COMPRESSION_UNIT 0.01f   // sim/optimizer.py COMPRESSION_UNIT
 
 struct BlockW {        // one MeanGraphBlock
     const float *n1g, *n1b, *n2g, *n2b, *pb, *b1, *b2;
@@ -83,6 +91,13 @@ struct Params {
     const float *e1b, *e2b, *onw, *onb, *d1b, *d2w, *d2b, *s1w, *s1b, *s2w, *s2b, *backb[MAXL];
     const uint2 *e1W, *e1Wlo, *e2W, *d1W, *backW[MAXL];
     BlockW blk[MAXB];  // 0 fine, 1 + L * rounds + r: level L round r, 1 + nlev * rounds: post
+    // round-5 options (sim/optimizer.py LearnedOptimizer; all off for older checkpoints). force: --force-features
+    // 0 off / 1 basic / 2 full (nfeat node inputs); gate: k_force computes |D^-1 g|^2 (gq2) for the residual gate
+    // (gate_c > 0; gate_nb: neighbourhood mean), applied in k_apply
+    int force, nfeat, gate, gate_nb;
+    float gate_c, gate_eps, spacing, occupancy, lg_groups[3];   // log10 of G = g dt^2 / s, R = k dt^2 / s^2, R_w = k_w dt^2
+    float *feat, *cforce[MAXL], *gq2;     // node inputs [n][FK] (columns 6..); per-cell sums [cmax][CFS]; |q|^2
+    const float *fiW[MAXL], *fib[MAXL];   // levels.L.force_in (WIDTH x NCF, fp32)
 };
 
 __constant__ Params P;
@@ -175,10 +190,10 @@ __device__ float obstacle_distance(float2 p, float2& grad) {
             const float ox = fmaxf(qx, 0.f), oy = fmaxf(qy, 0.f);
             const float out = sqrtf(ox * ox + oy * oy + 1e-30f);
             const float m = fmaxf(qx, qy);
-            d = out + fminf(m, 0.f);
+            d = m > 0.f ? out : m;   // sim/fluid.py obstacle_sdf_rows
             const float sx = lx > 0.f ? 1.f : (lx < 0.f ? -1.f : 0.f), sy = ly > 0.f ? 1.f : (ly < 0.f ? -1.f : 0.f);
             float lgx = ox / out, lgy = oy / out;
-            if (m < 0.f) { if (qx >= qy) lgx = 1.f; else lgy = 1.f; }
+            if (m <= 0.f) { if (qx >= qy) lgx = 1.f; else lgy = 1.f; }   // on a face (d = 0, projected): its normal
             lgx *= sx; lgy *= sy;
             gx = c * lgx - sn * lgy;
             gy = sn * lgx + c * lgy;
@@ -466,6 +481,204 @@ extern "C" __global__ void k_gradient() {
             atomicMax(reinterpret_cast<int*>(P.red), __float_as_int(peak));
             atomicAdd(P.red + 1, sq);
         }
+    }
+}
+
+// --force-features and the residual gate (sim/solver.py force_split + force_inputs, network_update): replaces
+// k_gradient for such checkpoints. Per particle: the energy gradient split into its terms (inertia, density, walls,
+// viscosity, interface), the Gauss-Newton diagonal per term, |D^-1 g|^2 -> gq2 (gate), and with force features the
+// node inputs -> feat[i][6 ..] and the linear cell quantities (u_t, u_total, C+, count) summed into cforce of every
+// level (k_force_nodes / k_coarse_pre divide by the count). Ends with k_gradient's max|g| and sum g^2.
+// d wall_fill / d distance as torch autograd gives it: clamp(d / h, 0, 1) passes no gradient at d = 0 or h (a particle
+// clamped onto a wall), unlike wall_fill_grad
+__device__ __forceinline__ float wall_fill_grad_open(float d) {
+    const float q = d * P.inv_h;
+    return q > 0.f && q < 1.f ? wall_fill_grad(d) : 0.f;
+}
+
+extern "C" __global__ void k_force() {
+    __shared__ float smax[32], ssum[32];
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    float peak = 0.f, sq = 0.f;
+    if (i < P.n) {
+        const float2 xi = P.cand[i], ti = P.xt[i], si = P.x[i];
+        const int mi = P.use_mat ? P.mat[i] : 0;
+        const float mass = P.use_mat ? P.mat_mass[mi] : 1.f;
+        const float s = P.spacing, inv_s = 1.f / s;
+        const float pi = P.pres[i];
+        const float mvx = (xi.x - si.x) * inv_s, mvy = (xi.y - si.y) * inv_s;   // this step's move, spacings
+        const int cnt = P.nbcnt[i];
+        float sum = 0.f, ax = 0.f, ay = 0.f, rx = 0.f, ry = 0.f, ox = 0.f, oy = 0.f, cx = 0.f, cy = 0.f;
+        float pgx = 0.f, pgy = 0.f, flow = 0.f;
+        for (int k = 0; k < cnt; ++k) {
+            const int j = P.nb[k * P.n + i];
+            const float2 xj = P.cand[j], sj = P.x[j];
+            const float dx = xi.x - xj.x, dy = xi.y - xj.y;
+            const float q = sqrtf(dx * dx + dy * dy + 1e-30f) * P.inv_h;
+            const float tq = fmaxf(1.f - q, 0.f);
+            const float t3 = tq * tq * tq;
+            const float pj = P.pres[j];
+            sum += P.nbw[k * P.n + i];
+            const float f = (pi + pj) * t3;
+            ax += f * dx; ay += f * dy;
+            const float gw = P.gradC * t3 * P.inv_rho0, wx = gw * dx, wy = gw * dy;   // grad_i W_ij / rho0
+            ox += wx; oy += wy;
+            if (pj > 0.f) { cx += wx * wx; cy += wy * wy; }
+            pgx += (pj - pi) * wx; pgy += (pj - pi) * wy;
+            flow += ((xj.x - sj.x) * inv_s - mvx) * wx + ((xj.y - sj.y) * inv_s - mvy) * wy;
+            if (P.imm > 0.f && P.mat[j] != mi) {
+                const float t2 = tq * tq;
+                const float g = t2 * t2 * (1.f + 4.f * q) * (tq * t2);
+                rx += g * dx; ry += g * dy;
+            }
+        }
+        // wall fill (tank, obstacles), its gradient; soft-wall penalties; boundary distance and normal
+        const float S = wall_fill(xi.x) + wall_fill(P.tank_w - xi.x), F = wall_fill(xi.y);
+        const float dSx = wall_fill_grad_open(xi.x) - wall_fill_grad_open(P.tank_w - xi.x), dFy = wall_fill_grad_open(xi.y);
+        const float r = P.wall_r;
+        float fill = S + F - S * F, gfx = dSx * (1.f - F), gfy = dFy * (1.f - S);
+        float wgx = P.kw * (-fmaxf(r - xi.x, 0.f) + fmaxf(r - (P.tank_w - xi.x), 0.f)), wgy = P.kw * (-fmaxf(r - xi.y, 0.f));
+        float dwx = (xi.x < r || xi.x > P.tank_w - r) ? P.kw : 0.f, dwy = xi.y < r ? P.kw : 0.f;
+        float dist = xi.x, nx = 1.f, ny = 0.f;
+        if (P.tank_w - xi.x < dist) { dist = P.tank_w - xi.x; nx = -1.f; }
+        if (xi.y < dist) { dist = xi.y; nx = 0.f; ny = 1.f; }
+        if (P.nobs) {
+            float2 gd;
+            const float d = obstacle_distance(xi, gd);
+            const float O = wall_fill(d), dO = wall_fill_grad_open(d), T = fill;
+            gfx = dSx * (1.f - F) * (1.f - O) + dO * gd.x * (1.f - T);
+            gfy = dFy * (1.f - S) * (1.f - O) + dO * gd.y * (1.f - T);
+            fill = T + O - T * O;
+            const float pen = fmaxf(r - d, 0.f);
+            wgx -= P.kw * pen * gd.x; wgy -= P.kw * pen * gd.y;
+            if (d < r) { dwx += P.kw; dwy += P.kw; }
+            if (d < dist) { dist = d; nx = gd.x; ny = gd.y; }
+            else if (d == dist) { nx = 0.5f * (nx + gd.x); ny = 0.5f * (ny + gd.y); }   // torch.minimum tie
+        }
+        const float C = P.wC * (1.f + sum) * P.inv_rho0 + fill - 1.f;
+        // gradient terms
+        const float gix = mass * P.inv_dt2 * (xi.x - ti.x), giy = mass * P.inv_dt2 * (xi.y - ti.y);
+        const float kd = P.k * P.inv_rho0 * P.gradC, kp = P.k * pi;
+        const float gdx = kd * ax + kp * gfx, gdy = kd * ay + kp * gfy;
+        float gvx = 0.f, gvy = 0.f, links = 0.f;
+        const float rate = P.use_mat ? P.mat_visc[mi] : P.visc;   // viscosity / dt of this particle
+        if (P.use_visc) {
+            const float dix = xi.x - si.x, diy = xi.y - si.y;
+            const int vc = P.vnbcnt[i];
+            const float vi = P.use_mat ? P.mat_visc[mi] : 0.f;
+            for (int k = 0; k < vc; ++k) {
+                const int j = P.vnb[k * P.n + i];
+                const float w0 = P.vnbw[k * P.n + i];
+                links += w0;
+                const float w = P.use_mat ? w0 * 0.5f * (vi + P.mat_visc[P.mat[j]]) : w0;
+                const float2 cj = P.cand[j], sj = P.x[j];
+                gvx += w * (dix - (cj.x - sj.x)); gvy += w * (diy - (cj.y - sj.y));
+            }
+            if (!P.use_mat) { gvx *= P.visc; gvy *= P.visc; }
+        }
+        float gnx = 0.f, gny = 0.f;
+        if (P.imm > 0.f) { const float ki = -20.f * P.imm * P.inv_h * P.inv_h; gnx = ki * rx; gny = ki * ry; }
+        const float gx = gix + gdx + wgx + gvx + gnx, gy = giy + gdy + wgy + gvy + gny;
+        P.g[i] = make_float2(gx, gy);
+        peak = fmaxf(fabsf(gx), fabsf(gy));
+        sq = gx * gx + gy * gy;
+        // Gauss-Newton diagonal per term (fluid.gauss_newton_diagonal)
+        const float active = C > 0.f ? 1.f : 0.f;
+        const float ownx = ox + gfx, owny = oy + gfy;
+        const float din = mass * P.inv_dt2;
+        const float ddx = P.k * (active * ownx * ownx + cx), ddy = P.k * (active * owny * owny + cy);
+        const float dv = rate * links;
+        const float Dx = din + ddx + dwx + dv, Dy = din + ddy + dwy + dv;
+        if (P.gate) {
+            const float qx = gx / fmaxf(Dx, 1e-12f), qy = gy / fmaxf(Dy, 1e-12f);
+            P.gq2[i] = qx * qx + qy * qy;
+        }
+        if (P.force) {
+            float* out = P.feat + (size_t)i * FK + 6;
+            const float dt2 = P.dt * P.dt, fu = -dt2 / (mass * s);
+            const float tx[5] = {gix, gdx, wgx, gvx, gnx}, ty[5] = {giy, gdy, wgy, gvy, gny};
+            float ux = 0.f, uy = 0.f;
+#pragma unroll
+            for (int t = 0; t < 5; ++t) {
+                out[2 * t] = asinhf(tx[t] * fu / STEP_UNIT);
+                out[2 * t + 1] = asinhf(ty[t] * fu / STEP_UNIT);
+                ux += tx[t] * fu; uy += ty[t] * fu;
+            }
+            out[10] = asinhf(C / COMPRESSION_UNIT);
+            out[11] = active;
+            out[12] = (float)cnt / P.occupancy + fill;
+            out[13] = fminf(fmaxf(dist * inv_s, -2.f), 8.f);
+            out[14] = nx; out[15] = ny;
+            out[16] = 10.f * tanhf(mvx * 0.1f); out[17] = 10.f * tanhf(mvy * 0.1f);   // soft_clip
+            out[18] = asinhf(pgx * s / COMPRESSION_UNIT); out[19] = asinhf(pgy * s / COMPRESSION_UNIT);
+            const float div = flow * s;
+            out[20] = asinhf(div / COMPRESSION_UNIT);
+            if (P.force == 2) {
+#pragma unroll
+                for (int t = 0; t < 5; ++t) {
+                    out[21 + 2 * t] = asinhf(-tx[t] / (Dx * s) / STEP_UNIT);
+                    out[22 + 2 * t] = asinhf(-ty[t] / (Dy * s) / STEP_UNIT);
+                }
+                const float md = 0.5f * (Dx + Dy);
+                out[31] = log10f(md * dt2 / mass);
+                out[32] = din / md;
+                out[33] = 0.5f * (ddx + ddy) / md;
+                out[34] = 0.5f * (dwx + dwy) / md;
+                out[35] = dv / md;
+                out[36] = P.lg_groups[0]; out[37] = P.lg_groups[1]; out[38] = P.lg_groups[2];
+                out[39] = log10f(fmaxf(rate * dt2 * links / mass, 1e-6f));
+                out[40] = asinhf((-div + (gfx * mvx + gfy * mvy) * s) / COMPRESSION_UNIT);
+            }
+            // linear cell quantities, summed into this particle's cell at every level
+            const float lin[NCF] = {tx[0] * fu, ty[0] * fu, tx[1] * fu, ty[1] * fu, tx[2] * fu, ty[2] * fu,
+                                    tx[3] * fu, ty[3] * fu, tx[4] * fu, ty[4] * fu, ux, uy, fmaxf(C, 0.f)};
+            int key = coarse_key(0, xi);
+            for (int L = 0; L < P.nlev; ++L) {
+                if (L > 0) key = parent_key(L, key);
+                float* cell = P.cforce[L] + (size_t)P.cmap[L][key] * CFS;
+#pragma unroll
+                for (int c = 0; c < NCF; ++c) atomicAdd(cell + c, lin[c]);
+                atomicAdd(cell + NCF, 1.f);
+            }
+        }
+    }
+    const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+#pragma unroll
+    for (int o = 16; o > 0; o >>= 1) {
+        peak = fmaxf(peak, __shfl_xor_sync(0xffffffff, peak, o));
+        sq += __shfl_xor_sync(0xffffffff, sq, o);
+    }
+    if (lane == 0) { smax[warp] = peak; ssum[warp] = sq; }
+    __syncthreads();
+    if (warp == 0) {
+        const int nw = blockDim.x >> 5;
+        peak = lane < nw ? smax[lane] : 0.f;
+        sq = lane < nw ? ssum[lane] : 0.f;
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) {
+            peak = fmaxf(peak, __shfl_xor_sync(0xffffffff, peak, o));
+            sq += __shfl_xor_sync(0xffffffff, sq, o);
+        }
+        if (lane == 0) {
+            atomicMax(reinterpret_cast<int*>(P.red), __float_as_int(peak));
+            atomicAdd(P.red + 1, sq);
+        }
+    }
+}
+
+// --force-features, after k_force: each particle's cell u_total at every level (asinh of the cell mean / STEP_UNIT),
+// the last 2 * nlev node inputs
+extern "C" __global__ void k_force_nodes() {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= P.n) return;
+    float* out = P.feat + (size_t)i * FK + 6 + P.nfeat;
+    int key = coarse_key(0, P.cand[i]);
+    for (int L = 0; L < P.nlev; ++L) {
+        if (L > 0) key = parent_key(L, key);
+        const float* cell = P.cforce[L] + (size_t)P.cmap[L][key] * CFS;
+        const float count = cell[NCF];
+        out[2 * L] = asinhf(cell[10] / count / STEP_UNIT);
+        out[2 * L + 1] = asinhf(cell[11] / count / STEP_UNIT);
     }
 }
 
@@ -786,19 +999,29 @@ template <int TWW> __device__ __forceinline__ void encoder_own(int row0, int w, 
     const float2* src = P.g;
     if (t == 1) src = P.lg;
     if (t == 2) { src = P.lu; sx = fmaxf(expf(P.red[2]), tiny); sy = fmaxf(expf(P.red[3]), tiny); }
-    u32 ahi[4] = {0u, 0u, 0u, 0u}, alo[4] = {0u, 0u, 0u, 0u};
+    // A fragment register e of k-step ks: row g + 8 (e & 1), columns ks * 16 + 2t + 8 (e >> 1) (+1); columns 0..5 are
+    // the base features, 6.. the --force-features inputs (feat, EKS > 1), the rest zero padding
+    u32 ahi[EKS][4], alo[EKS][4];
 #pragma unroll
-    for (int r = 0; r < 2; ++r) {
-        const int i = row0 + g + 8 * r;
-        if (t < 3 && i < P.n) {
-            const float2 v = src[i];
-            const float fx = soft_clip(v.x / sx), fy = soft_clip(v.y / sy);
+    for (int ks = 0; ks < EKS; ++ks)
+#pragma unroll
+        for (int e = 0; e < 4; ++e) {
+            ahi[ks][e] = alo[ks][e] = 0u;
+            const int i = row0 + g + 8 * (e & 1), col = ks * 16 + 2 * t + 8 * (e >> 1);
+            if (i >= P.n || (EKS == 1 && col >= 6)) continue;
+            float fx, fy;
+            if (col < 6) {
+                const float2 v = src[i];
+                fx = soft_clip(v.x / sx); fy = soft_clip(v.y / sy);
+            } else {
+                const float2 v = *reinterpret_cast<const float2*>(P.feat + (size_t)i * FK + col);
+                fx = v.x; fy = v.y;
+            }
             const __half2 hi = __floats2half2_rn(fx, fy);
             const __half2 lo = __floats2half2_rn(fx - __low2float(hi), fy - __high2float(hi));
-            ahi[r] = *reinterpret_cast<const u32*>(&hi);
-            alo[r] = *reinterpret_cast<const u32*>(&lo);
+            ahi[ks][e] = *reinterpret_cast<const u32*>(&hi);
+            alo[ks][e] = *reinterpret_cast<const u32*>(&lo);
         }
-    }
     // each warp computes its own n-tiles of layer 1; with TWW > 1 they are exchanged through the smem tile
     constexpr int OWNT = NT / TWW;
     float l1[OWNT][4];
@@ -807,10 +1030,13 @@ template <int TWW> __device__ __forceinline__ void encoder_own(int row0, int w, 
         const int nt = OWNT * w + j, col = nt * 8 + 2 * t;
         const float b0 = __ldg(P.e1b + col), b1 = __ldg(P.e1b + col + 1);
         l1[j][0] = b0; l1[j][1] = b1; l1[j][2] = b0; l1[j][3] = b1;
-        const uint2 whi = ldw(P.e1W, nt, lane), wlo = ldw(P.e1Wlo, nt, lane);
-        mma16816(l1[j], ahi, whi);
-        mma16816(l1[j], alo, whi);
-        mma16816(l1[j], ahi, wlo);
+#pragma unroll
+        for (int ks = 0; ks < EKS; ++ks) {
+            const uint2 whi = ldw(P.e1W, nt * EKS + ks, lane), wlo = ldw(P.e1Wlo, nt * EKS + ks, lane);
+            mma16816(l1[j], ahi[ks], whi);
+            mma16816(l1[j], alo[ks], whi);
+            mma16816(l1[j], ahi[ks], wlo);
+        }
     }
 #pragma unroll
     for (int j = 0; j < OWNT; ++j)
@@ -988,7 +1214,7 @@ template <int TWW> __device__ void coarse_block_t(int L, int r) {
     TILE_LOOP(TWW, count) {
         gather<1>(P.cy[L] + r * round_rows, row0, count, S.a, lane, 16 / TWW * w, 16 / TWW * (w + 1), L);
         float x[NT / TWW][4];
-        load_own_float<TWW>(r == 0 ? P.cmean[L] : P.cx[L], x, row0, count, w, lane);
+        load_own_float<TWW>(r == 0 && !P.force ? P.cmean[L] : P.cx[L], x, row0, count, w, lane);   // force: cx = mean + force_in
         group_sync<TWW>();
         block_body<TWW>(S, P.blk[b], x, w, lane);
         if (!last) {                 // (in place for r > 0: each row is read and written by its own tile only)
@@ -1196,6 +1422,16 @@ extern "C" __global__ void __launch_bounds__(128) k_coarse_pre(int L) {
         if (threadIdx.x < WIDTH) {
             val = (part[0][threadIdx.x] + part[1][threadIdx.x] + part[2][threadIdx.x] + part[3][threadIdx.x]) / num;
             P.cmean[L][(size_t)c * WIDTH + threadIdx.x] = val;
+            if (P.force) {   // CoarseLevel.force_in: pooled hidden + Linear(asinh(cell force means)); round 0 input -> cx
+                const float* cf = P.cforce[L] + (size_t)c * CFS;
+                const float* wr = P.fiW[L] + threadIdx.x * NCF;
+                float a = P.fib[L][threadIdx.x];
+#pragma unroll
+                for (int k = 0; k < NCF; ++k)
+                    a += wr[k] * asinhf(cf[k] / cf[NCF] / (k < NCF - 1 ? STEP_UNIT : COMPRESSION_UNIT));
+                val += a;
+                P.cx[L][(size_t)c * WIDTH + threadIdx.x] = val;
+            }
         }
         float s = val;
 #pragma unroll
@@ -1270,11 +1506,30 @@ extern "C" __global__ void k_apply() {
         if (i < *P.cprev[L]) {
             P.cmap[L][P.ckey[L][i]] = -1;
             P.csize[P.coff[L] + i] = 0;
+            if (P.force)
+#pragma unroll
+                for (int k = 0; k <= NCF; ++k) P.cforce[L][(size_t)i * CFS + k] = 0.f;
         }
     }
     if (i >= P.n) return;
     const float2 d = P.dir[i], c = P.cand[i];
-    const float ux = P.red[4] * d.x, uy = P.red[5] * d.y;
+    float ux = P.red[4] * d.x, uy = P.red[5] * d.y;
+    if (P.gate_c > 0.f) {   // optimizer.residual_gate: u c|q| / sqrt(|u|^2 + c^2 |q|^2 + eps^2), |q|^2 nbhd mean
+        float q2 = P.gq2[i];
+        if (P.gate_nb) {
+            float ws = 1.f;
+            const int cnt = P.nbcnt[i];
+            for (int k = 0; k < cnt; ++k) {
+                const float w = P.nbw[k * P.n + i];
+                q2 += w * P.gq2[P.nb[k * P.n + i]];
+                ws += w;
+            }
+            q2 /= ws;
+        }
+        const float cq = P.gate_c * sqrtf(q2);
+        const float gate = cq / sqrtf(ux * ux + uy * uy + cq * cq + P.gate_eps * P.gate_eps);
+        ux *= gate; uy *= gate;
+    }
     const float len = fmaxf(sqrtf(ux * ux + uy * uy), 1e-30f);
     const float f = P.limit * tanhf(len / P.limit) / len;
     float mx = c.x + ux * f, my = c.y + uy * f;

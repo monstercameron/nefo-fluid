@@ -172,14 +172,27 @@ def fountain(s):
                     _scene(1.2, blocks, s, obstacles=obstacles), recycle=recycle)
 
 
-def wave_tank(s):
-    """A piston paddle makes waves that run up a sloping beach."""
+GENTLE_STROKE = 0.03   # m: piston theory gives wave height H ~ 0.05 m in the 0.24 m deep tank (H/h ~ 0.2, no breaking)
+
+
+def wave_tank(s, stroke=0.10, name="wave_tank", label="Wave tank",
+              description="A piston paddle drives waves that break on a sloping beach."):
+    """A piston paddle (amplitude `stroke`, period 1.2 s) makes waves that run up a sloping beach. The default 10 cm
+    stroke makes near-breaking waves (H/h ~ 0.7)."""
     angle = math.atan2(0.4, 0.8)
-    paddle = box(0.05, 0.0, 0.11, 0.62, {"dx": 0.10, "period": 1.2})
+    # the paddle reaches below the floor: with its bottom face at y = 0, a floor particle it overtakes is nearer that
+    # face than the front one, so the clamp projected it under the paddle (y = 0) where it stayed, swept and crushed
+    paddle = box(0.05, -0.3, 0.11, 0.62, {"dx": stroke, "period": 1.2})
     beach = ("box", 1.5, 0.0, 0.62, 0.2, angle)
     blocks = [(0.17, 0.0, 1.63, 0.24, 0.0, 0.0)]
-    return Scenario("wave_tank", "Wave tank", "A piston paddle drives waves that break on a sloping beach.",
-                    _scene(1.8, blocks, s, obstacles=[paddle, beach]), styles=("paddle", "solid"))
+    return Scenario(name, label, description, _scene(1.8, blocks, s, obstacles=[paddle, beach]),
+                    styles=("paddle", "solid"))
+
+
+def wave_tank_gentle(s):
+    """The wave tank with a short stroke: coherent, non-breaking waves for the wave-transmission score."""
+    return wave_tank(s, GENTLE_STROKE, "wave_tank_gentle", "Gentle wave tank",
+                     "A short piston stroke drives coherent waves that run up a sloping beach.")
 
 
 def hourglass(s):
@@ -206,7 +219,9 @@ BUILDERS = {
     "pipe": gravity_pipe, "oil_water": oil_water, "oil_mixed": oil_mixed, "u_tube": u_tube, "sluice": sluice,
     "weir": weir, "fountain": fountain, "wave_tank": wave_tank, "hourglass": hourglass, "honey_water": honey_water,
 }
-NAMES = tuple(BUILDERS)
+NAMES = tuple(BUILDERS)   # the gallery: the viewer's picker and train.py --scenarios draw from these
+BUILDERS["wave_tank_gentle"] = wave_tank_gentle   # bench scene (by name: energy_bench --scenes); kept out of NAMES so
+                                                  # train.py's gallery draw is unchanged
 
 
 def fluid_area(name) -> float:
