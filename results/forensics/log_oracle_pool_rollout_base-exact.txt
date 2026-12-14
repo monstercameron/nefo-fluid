@@ -1,0 +1,2 @@
+{"scene": "pool", "mode": "base", "agitation_last_0.5s": 0.2743071222884376, "E_mech_start_end": [0.6939442157745361, 0.8485655188560486], "seconds_wall": 31.6}
+{"scene": "pool", "mode": "exact", "agitation_last_0.5s": 0.20718999339105335, "E_mech_start_end": [0.6939442157745361, 0.6819372773170471], "reference_residual_rms_median": 54.53866958618164, "reference_residual_rms_max": 82.67781066894531, "seconds_wall": 2687.2}

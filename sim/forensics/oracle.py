@@ -8,7 +8,9 @@ Per scene (pool, u_tube, wave_tank; 60 Hz; learned stepper e5-b3-long K5 + Jacob
    mass-weighted cell averages Q_l (cells of l = s..32s, split into fluid-connected components so nothing averages
    across the U-tube divider): V_l = |Q_l e|_M / (dt sqrt M), J_l = |(I - Q_l) e|_M / (dt sqrt M) (m/s), plus the
    residual r = grad Phi(x_K) split the same way and the residual work sum r.d.
-2. Causal rollouts with the reference re-solved every step: base (K5+J1), exact (x*), coarse (x_K + Q_l(x* - x_K)),
+2. Causal rollouts with the reference re-solved every step (float32 L-BFGS, exact.exact_solve with 1000 iterations,
+   from the step's first guess; its residual RMS is reported. The float64 GN reference costs 350-1300 s per step, and
+   6 GN steps warm-started from x_K did not get below the K5+J1 residual): base (K5+J1), exact (x*), coarse (x_K + Q_l(x* - x_K)),
    fine (x_K + (I - Q_l)(x* - x_K)), l = 4s. Pool: 1 s from the frozen state; U-tube and wave tank: from t = 0.
    Observables: pool agitation; U-tube signed arm-level difference, throat flux, first zero crossing; wave-tank
    surface elevation at gauges.
@@ -26,8 +28,10 @@ import torch
 from torch.func import jvp, vjp, grad
 
 from common import DEVICE, OUT, Episode, copy_state, learned_iteration_x, mechanical, network
+from exact import exact_solve
 from fluid import (
-    NodeFields, Scene, StepData, build_pairs, compression, gauss_newton_diagonal, packed_clamp_box, packed_energy,
+    NodeFields, Scene, StepData, build_pairs, compression, gauss_newton_diagonal, obstacle_distance, packed_clamp_box,
+    packed_energy,
     pair_weights,
 )
 from scenarios import make
@@ -37,6 +41,7 @@ from sweep import JACOBI_ALPHA, scene_at
 HZ = 60
 FREEZE = {"pool": 1.0, "u_tube": 2.0, "wave_tank": 1.2}
 LEVELS = (1, 2, 4, 8, 16, 32)
+ROLLOUT_LBFGS_ITERATIONS = 1000   # per-step rollout reference (float32 L-BFGS)
 
 
 # ------------------------------------------------------------------ scenes and stepping
@@ -94,18 +99,19 @@ def cast_fields(fields, dtype):
     return NodeFields(**values)
 
 
-def reference_solve(ep, tolerance=1e-3, max_steps=60, cg_iterations=300):
-    """x* of the episode's current step from its first guess, float64. Returns (x* float32, residual RMS, GN steps)."""
+def reference_solve(ep, tolerance=1e-3, max_steps=200, cg_iterations=200, start=None):
+    """x* of the episode's current step from its first guess (or from `start`), float64. Returns (x* float32, residual
+    RMS, GN steps)."""
     dt64 = torch.float64
     f = cast_fields(ep.node_fields(), dt64)
     s = ep.params.spacing
-    x = ep.candidate.to(dt64)
-    start, inertial = ep.x.to(dt64), ep.inertial.to(dt64)
+    x = (ep.candidate if start is None else start).to(dt64)
+    x_n, inertial = ep.x.to(dt64), ep.inertial.to(dt64)
     zeros = torch.zeros(ep.n, dtype=dt64)
 
     def make_step(at):
         pairs = build_pairs(at, ep.params.h + 3.0 * s)
-        return StepData(inertial, start, zeros, pairs, pair_weights(start, pairs, ep.params.h)), at.clone()
+        return StepData(inertial, x_n, zeros, pairs, pair_weights(x_n, pairs, ep.params.h)), at.clone()
 
     step, anchor = make_step(x)
 
@@ -115,8 +121,15 @@ def reference_solve(ep, tolerance=1e-3, max_steps=60, cg_iterations=300):
     def density(y):
         return (0.5 * f.k * compression(y, step.pairs, f).clamp_min(0).square()).sum()
 
+    rad = 0.5 * f.spacing
+
     def other(y):
-        return phi(y) - density(y)
+        """Phi without the density term (inertia, wall and obstacle penalties; these scenes have no viscosity)."""
+        walls = ((rad - y[:, 0]).clamp_min(0).square() + (rad - (f.tank_width - y[:, 0])).clamp_min(0).square()
+                 + (rad - y[:, 1]).clamp_min(0).square())
+        if f.obstacles is not None:
+            walls = walls + (rad - obstacle_distance(y, f)).clamp_min(0).square()
+        return (0.5 / f.dt.square() * (y - inertial).square().sum(-1) + 0.5 * f.kw * walls).sum()
 
     grad_other = grad(other)
     rms = float("inf")
@@ -300,8 +313,8 @@ def phase_rollout(net, name, start, mode, level, seconds):
         xk = learned_solve(net, runner.ep, 5, 1)
         if mode != "base":
             # the reference from the same first guess (base is a copy taken before the learned iterations)
-            x_star, rms, _ = reference_solve(base.ep)
-            ref_rms.append(rms)
+            _, x_star = exact_solve(base.ep, ROLLOUT_LBFGS_ITERATIONS)
+            ref_rms.append(float(grad_phi(base.ep, x_star).square().sum(1).mean().sqrt()))
             if mode == "exact":
                 xk = x_star
             else:
@@ -327,7 +340,8 @@ def main():
     args = parser.parse_args()
     torch.set_grad_enabled(False)
     net = network(args.model)
-    path = OUT / f"oracle_{args.scene}.json"
+    suffix = f"_rollout_{args.modes.replace(',', '-')}" if args.phase == "rollout" else ""
+    path = OUT / f"oracle_{args.scene}{suffix}.json"
     result = json.loads(path.read_text()) if path.exists() else {}
     if args.phase == "timing":
         runner = Runner(args.scene)
