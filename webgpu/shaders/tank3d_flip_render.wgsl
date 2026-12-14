@@ -42,6 +42,7 @@ struct SprOut {
   @location(0) @interpolate(flat) vc: vec3f,
   @location(1) uv: vec2f,
   @location(2) @interpolate(flat) foam: f32,
+  @location(3) @interpolate(flat) rad: f32,
 }
 
 @vertex
@@ -50,16 +51,22 @@ fn vs_spray(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) ->
   o.vc = vec3f(0.0);
   o.uv = vec2f(0.0);
   o.foam = 0.0;
-  if (FB[R.idx.w + ii] >= R.par.y) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); return o; }
+  o.rad = 0.0;
+  let bulk = FB[R.idx.w + ii];
+  if (bulk >= R.par.y) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); return o; }
   var corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0),
                                 vec2f(1.0, -1.0), vec2f(1.0, 1.0));
   let uv = corners[vi];
   let p = PS[ii];
   let vc = (R.view * vec4f(p.xyz, 1.0)).xyz;
-  o.pos = R.proj * vec4f(vc + vec3f(uv * R.par.x, 0.0), 1.0);
+  // ballistic droplets (bulk < 0) are drawn smaller, about 0.35 s, varied per particle
+  var rad = R.par.x;
+  if (bulk < 0.0) { rad *= 0.4 + 0.3 * fract(f32(ii) * 0.6180339); }
+  o.pos = R.proj * vec4f(vc + vec3f(uv * rad, 0.0), 1.0);
   o.vc = vc;
   o.uv = uv;
   o.foam = p.w;
+  o.rad = rad;
   return o;
 }
 
@@ -73,7 +80,7 @@ struct SprFrag {
 fn fs_spray(in: SprOut) -> SprFrag {
   let d2 = dot(in.uv, in.uv);
   if (d2 > 1.0) { discard; }
-  let pv = in.vc + vec3f(in.uv * R.par.x, sqrt(1.0 - d2) * R.par.x);
+  let pv = in.vc + vec3f(in.uv * in.rad, sqrt(1.0 - d2) * in.rad);
   let clip = R.proj * vec4f(pv, 1.0);
   var o: SprFrag;
   o.fd = clip.z / clip.w;
@@ -326,7 +333,29 @@ fn hf_at(x: f32, z: f32) -> HS {
 
 fn hf_h(p: vec3f) -> f32 { return hf_at(p.x, p.z).h; }
 
-fn hf_normal(p: vec3f) -> vec3f { let s = hf_at(p.x, p.z); return normalize(vec3f(-s.g.x, 1.0, -s.g.y)); }
+// shading normal from the gradient map filtered by a quadratic B-spline (C1, so highlights do not show the map's
+// cells as scallops; the height itself stays bilinear)
+fn hf_normal(p: vec3f) -> vec3f {
+  let nx = i32(R.hfd.x);
+  let nz = i32(R.hfd.y);
+  let gx = clamp(p.x / R.hfd.z - 0.5, 0.0, f32(nx - 1));
+  let gz = clamp(p.z / R.hfd.w - 0.5, 0.0, f32(nz - 1));
+  let ix = i32(floor(gx + 0.5));
+  let iz = i32(floor(gz + 0.5));
+  let tx = gx - f32(ix) + 0.5;
+  let tz = gz - f32(iz) + 0.5;
+  let wx = vec3f(0.5 * (1.0 - tx) * (1.0 - tx), 0.75 - (tx - 0.5) * (tx - 0.5), 0.5 * tx * tx);
+  let wz = vec3f(0.5 * (1.0 - tz) * (1.0 - tz), 0.75 - (tz - 0.5) * (tz - 0.5), 0.5 * tz * tz);
+  var g = vec2f(0.0);
+  for (var b = 0; b < 3; b++) {
+    let zz = clamp(iz - 1 + b, 0, nz - 1);
+    for (var a = 0; a < 3; a++) {
+      let xx = clamp(ix - 1 + a, 0, nx - 1);
+      g += wx[a] * wz[b] * HF[2u * nxz() + u32(zz * nx + xx)].yz;
+    }
+  }
+  return normalize(vec3f(-g.x, 1.0, -g.y));
+}
 
 // glossy highlight of the lid's light bar on the water surface seen from above: the reflected ray meets the bar's
 // plane at q; a lobe around the bar's emitting strip, widening with the distance travelled (a slightly rough surface)
