@@ -60,6 +60,7 @@
   <p class="sub">MAC-grid FLIP / APIC with a ghost-fluid free surface, in WGSL compute, ray-traced in your browser.</p>
   <dl aria-live="off">
     <dt>display</dt><dd><span id="s-fps">–</span> fps · p95 <span id="s-frame">–</span> ms</dd>
+    <dt title="simulated seconds per wall-clock second (below 1: the frames are too slow and the water runs in slow motion)">sim speed</dt><dd id="s-speed">–</dd>
     <dt title="GPU time of the simulation pass, mean / p95">sim</dt><dd id="s-sim">–</dd>
     <dt title="GPU time of the render passes, mean / p95">render</dt><dd id="s-render">–</dd>
     <dt>particles</dt><dd><span id="s-n">–</span> · grid <span id="s-grid">–</span></dd>
@@ -97,13 +98,14 @@
 <div class="panel tools" role="toolbar" aria-label="Tools">
   <button data-tool="poke" aria-pressed="true" title="Click the water: a gentle poke">Poke</button>
   <button data-tool="splash" aria-pressed="false" title="Click the water: a strong splash (or shift-click)">Splash</button>
+  <button data-tool="stir" aria-pressed="false" title="Drag through the water with a finger">Stir</button>
   <span class="div"></span>
   <button data-tool="ball" aria-pressed="false" title="Drop a floating ball">Ball</button>
   <button data-tool="crate" aria-pressed="false" title="Drop a wooden crate">Crate</button>
   <button data-tool="stone" aria-pressed="false" title="Drop a sinking stone">Stone</button>
 </div>
 
-<div class="hint">drag to orbit · right-drag to pan · wheel to zoom<br>click the water to use the tool · <kbd>Space</kbd> pause · <kbd>R</kbd> reset</div>
+<div class="hint">drag to orbit · right-drag to pan · wheel to zoom<br>click the water to use the tool (Stir: drag) · <kbd>Space</kbd> pause · <kbd>R</kbd> reset</div>
 <div id="status">starting…</div>
 <div id="fallback" hidden><div><h2 id="fallback-title"></h2><p id="fallback-detail"></p><p><a href="./">Try the 2D demo</a></p></div></div>
 

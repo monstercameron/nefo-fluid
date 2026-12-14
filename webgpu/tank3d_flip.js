@@ -20,10 +20,10 @@ const GRID_TOP = 0.5;     // the grid reaches this high (splashes above the glas
 const PPC = 5.5;          // particles per liquid cell the grid is sized for
 const HF_NX = 160, HF_NZ = 68;
 const BAR_GLOSS = 0.35;
-const NBODY = 8, BSTRIDE = 32, EXN = 48, HIST = 8192;
+const NBODY = 8, BSTRIDE = 32, EXN = 56, HIST = 16384;
 const EX = { KE: 0, MY: 1, VMAX: 2, DENS: 3, SPRAY: 4, HRMS: 11, HMIN: 12, HMAX: 13, HMEAN: 14, FOAM: 15, POKE: 16,
   HSLOPE: 25, RIPPLE: 26, RES_MAX: 30, RES_RMS: 31, RHS_MAX: 32, FINT: 33, HL: 34, HR: 35, A1: 36, HCOL: 37, LIQ: 38,
-  FMAX: 39, FORCE: 40, VOCC: 41 };
+  FMAX: 39, FORCE: 40, VOCC: 41, SLAP: 42, HCOLI: 50, RIPM: 51, CROWN: 52 };
 
 export const DEFAULTS = {
   mode: "flip",        // "flip" (FLIP/PIC blend) or "apic" (affine particle-in-cell)
@@ -38,11 +38,19 @@ export const DEFAULTS = {
   thetaMin: 0.05,      // ghost-fluid fraction floor
   maxSpeed: 6.0,
   gravity: 9.81,
-  foamV0: 0.55, foamV1: 1.3, foamTau: 0.3,
-  linDrag: 1.2, angDrag: 2.5,                // extra drag on wet bodies (1/s), as the PBF tank
+  foamV0: 0.55, foamV1: 1.3, foamTau: 1.2,
+  bodyDrag: 4.0,       // body drag toward the water around it (1/s, times the submerged fraction)
+  angDrag: 2.5,        // body angular drag (1/s)
   addedMass: 0.5,      // body coupling stabiliser: m_a = c rho V_submerged
-  blur: 0.9,           // render heightfield Gaussian sigma, spacings
-  bulkDens: 0.33,      // volume fraction below which a particle is spray, drawn as a droplet
+  restSpeed: 0.03,     // a sinking body on the floor slower than this (m/s) is held by static friction
+  wallGlass: 1.0e-3,   // sub-grid wall friction speed of the glass (m/s): u_t loses c / h_n per second next to it
+  wallFloor: 2.8e-3,   // and of the gravel floor
+  sprayFrac: 0.35,     // a particle a cell above the surface with less water than this around it flies as spray
+  detail: 0.5,         // gain of the particle detail (finer than a column) on the drawn surface
+  ripBody: 1.0,        // ripple kicks from body waterlines (gain)
+  ripDrop: 5.0e-4,     // ripple dent of a landing droplet per m/s of fall (m)
+  blur: 1.0,           // blur of the particle surface detail, Gaussian sigma in spacings (finer shows the seeding lattice)
+  bulkDens: 0.33,      // volume fraction below which a grid particle is drawn as a droplet
   jitter: 0.02,        // random offset of the starting lattice, sub-spacings
 };
 
@@ -79,14 +87,15 @@ export class Sim {
     this.pwg = cdiv(n, 256);
     this.nxz = HF_NX * HF_NZ;
     const nf = this.nf, nc = this.nc;
-    // G (f32): velocity, u_old, q, volume fraction, rhs, cell type, face type, mark, column heights
+    // G (f32): velocity, u_old, q, volume fraction, rhs, cell type, face type, mark, column heights (solver, without
+    // covered columns, drawn)
     const go = (this.go = {});
     let cur = 0;
     for (const [k, size] of [["vel", nf], ["vel0", nf], ["q", nc], ["frac", nc], ["rhs", nc], ["ctype", nc],
-      ["ftype", nf], ["mark", nf], ["colh", this.ncol]]) { go[k] = cur; cur += size; }
+      ["ftype", nf], ["mark", nf], ["colh", this.ncol], ["colfree", this.ncol], ["coldraw", this.ncol]]) { go[k] = cur; cur += size; }
     this.gWords = cur;
-    // A (i32 atomics): sum w u, sum w, cell volume, body forces, counters
-    this.ao = { w: nf, m: 2 * nf, force: 2 * nf + nc, cnt: 2 * nf + nc + 6 * NBODY };
+    // A (i32 atomics): sum w u, sum w, cell volume, counters
+    this.ao = { w: nf, m: 2 * nf, cnt: 2 * nf + nc };
     this.aWords = this.ao.cnt + 8;
     const fo = (this.fo = {});
     cur = 0;
@@ -95,9 +104,9 @@ export class Sim {
     this.fWords = cur;
     const d = device, ST = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
     const buf = (size, usage = ST) => d.createBuffer({ size: Math.max(256, Math.ceil(size / 256) * 256), usage });
-    this.ubuf = buf(4 * 76, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    this.ubuf = buf(4 * 88, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     this.bufs = { PS: buf(5 * 16 * n), G: buf(4 * this.gWords), A: buf(4 * this.aWords), F: buf(4 * this.fWords),
-      HFA: buf(4 * 4 * this.nxz), HF: buf(16 * 6 * this.nxz) };
+      HFA: buf(4 * 5 * this.nxz), HF: buf(16 * 6 * this.nxz) };
     const C = GPUShaderStage.COMPUTE;
     this.bgl = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: { type: "uniform" } },
       ...[1, 2, 3, 4, 5, 6].map((binding) => ({ binding, visibility: C, buffer: { type: "storage" } }))] });
@@ -108,6 +117,7 @@ export class Sim {
     this.module = d.createShaderModule({ code: source });
     this.bodySlot = 0;
     this.pokeFrames = 0;
+    this.crownFrames = 0;
     this.setSolver();
     this.reset();
   }
@@ -119,14 +129,14 @@ export class Sim {
     const dt = 1 / (60 * o.substeps);
     this.dt = dt;
     this.bulkThr = o.bulkDens;
-    const u = new Uint32Array(76), f = new Float32Array(u.buffer);
+    const u = new Uint32Array(88), f = new Float32Array(u.buffer);
     const go = this.go, ao = this.ao, fo = this.fo;
     u.set([n, this.pwg, o.substeps, o.mode === "apic" ? 1 : 0,
       L.nx, L.ny, L.nz, this.nc,
       this.nu, this.nv, this.nw, this.nf,
       go.vel0, go.q, go.frac, go.rhs,
       go.ctype, go.ftype, go.mark, go.colh,
-      ao.w, ao.m, ao.force, ao.cnt,
+      ao.w, ao.m, 0, ao.cnt,
       fo.ex, fo.bodies, fo.bulk, fo.dens,
       fo.part, fo.hist, HIST, fo.resid]);
     const cx = TANK.W / HF_NX, cz = TANK.D / HF_NZ;
@@ -138,11 +148,13 @@ export class Sim {
       o.gravity, o.flip, o.omega, Vp / cellVol,
       TANK.W, TANK.D, o.maxSpeed, o.kappa,
       o.gamma, o.band, o.thetaMin, L.ny * L.hy,
-      this.s, TANK.H0, 1 / n, 0.3 * this.s,
+      this.s, TANK.H0, 1 / n, TANK.top,
       o.foamV0, 1 / (o.foamV1 - o.foamV0), Math.exp(-dt / o.foamTau), this.bulkThr,
-      o.linDrag, o.angDrag, o.addedMass, 1000,
+      o.bodyDrag, o.angDrag, o.addedMass, 1000,
       cx, cz, 0.95 * this.s, sigmaCells,
       0.5 * L.sy, 1 / 1.33, 5.0, this.s], 36);
+    u.set([go.colfree, go.coldraw, 0, 0], 76);
+    f.set([o.restSpeed, o.sprayFrac, o.detail, L.hx / cx, o.wallGlass, o.wallFloor, o.ripBody, o.ripDrop], 80);
     this.device.queue.writeBuffer(this.ubuf, 0, u);
   }
 
@@ -150,13 +162,13 @@ export class Sim {
     const info = await this.module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === "error");
     if (errors.length) throw new Error(errors.map((m) => `flip3d.wgsl ${m.lineNum}:${m.linePos} ${m.message}`).join("\n"));
-    const list = { poke: "k_poke", bpredict: "k_body_predict", clear: "k_clear", p2g: "k_p2g", normf: "k_norm_faces",
-      normc: "k_norm_cells", columns: "k_columns", faces: "k_face_prep", rhs: "k_rhs", sor0: ["k_sor", { COLOR: 0 }],
+    const list = { poke: "k_poke", crown: "k_crown", bpredict: "k_body_predict", clear: "k_clear", p2g: "k_p2g", normf: "k_norm_faces",
+      normc: "k_norm_cells", columns: "k_columns", colfill: "k_col_fill", faces: "k_face_prep", rhs: "k_rhs", sor0: ["k_sor", { COLOR: 0 }],
       sor1: ["k_sor", { COLOR: 1 }], resid: "k_resid", resid_total: "k_resid_total", project: "k_project",
       extrap1: ["k_extrap", { LAYER: 1 }], extrap2: ["k_extrap", { LAYER: 2 }], g2p: "k_g2p", bresolve: "k_body_resolve",
       stats_part: "k_stats_part", stats_total: "k_stats_total", probe: "k_probe", hf_clear: "k_hf_clear",
       hf_splat: "k_hf_splat", hf_bx: "k_hf_blur_x", hf_bz: "k_hf_blur_z", hf_grad: "k_hf_grad",
-      hf_caustic: "k_hf_caustic", ripple_kick: "k_ripple_kick", ripple_step: "k_ripple_step",
+      hf_caustic: "k_hf_caustic", ripple_kick: "k_ripple_kick", ripple_step: "k_ripple_step", ripple_drops: "k_ripple_drops",
       ripple_swap: "k_ripple_swap", hf_stats: "k_hf_stats" };
     this.pipelines = {};
     await Promise.all(Object.entries(list).map(([key, e]) => {
@@ -173,6 +185,7 @@ export class Sim {
     const F = cdiv(this.nf, 256), Cc = cdiv(this.nc, 256);
     const ops = [];
     if (this.pokeFrames > 0) { ops.push(["poke", pw]); this.pokeFrames--; }
+    if (this.crownFrames > 0) { ops.push(["crown", pw]); this.crownFrames--; }
     for (let k = 0; k < o.substeps; k++) {
       ops.push(["bpredict", 1], ["clear", cdiv(2 * this.nf + this.nc, 256)], ["p2g", pw], ["normf", F], ["normc", Cc],
         ["columns", cdiv(this.ncol, 64)], ["faces", F], ["rhs", Cc]);
@@ -180,8 +193,8 @@ export class Sim {
       if (k === o.substeps - 1) ops.push(["resid", Cc], ["resid_total", 1]);
       ops.push(["project", F], ["extrap1", F], ["extrap2", F], ["g2p", pw], ["bresolve", 1]);
     }
-    ops.push(["stats_part", pw], ["stats_total", 1], ["probe", 1], ["hf_clear", cdiv(4 * this.nxz, 256)],
-      ["hf_splat", pw], ["hf_bx", m], ["hf_bz", m]);
+    ops.push(["stats_part", pw], ["stats_total", 1], ["probe", 1], ["colfill", cdiv(this.ncol, 64)],
+      ["hf_clear", cdiv(4 * this.nxz, 256)], ["hf_splat", pw], ["hf_bx", m], ["hf_bz", m], ["ripple_drops", m]);
     if (this.rippleKick) { ops.push(["ripple_kick", m]); this.rippleKick = false; }
     for (let k = 0; k < 2; k++) ops.push(["ripple_step", m], ["ripple_swap", m]);
     ops.push(["hf_grad", m], ["hf_caustic", m], ["hf_stats", 1]);
@@ -230,6 +243,7 @@ export class Sim {
     q.writeBuffer(this.bufs.F, 0, new Float32Array(this.fWords));
     q.writeBuffer(this.bufs.A, 0, new Int32Array(this.aWords));
     q.writeBuffer(this.bufs.HF, 16 * 5 * this.nxz, new Float32Array(4 * this.nxz));
+    q.writeBuffer(this.bufs.HFA, 16 * this.nxz, new Uint32Array(this.nxz));
     this.bodySlot = 0;
     this.bodies = [];
   }
@@ -239,6 +253,17 @@ export class Sim {
     this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + EX.POKE),
       new Float32Array([c[0], c[1], c[2], R, dir[0], dir[1], dir[2], speed, burst]));
     this.pokeFrames = frames;
+  }
+
+  // a kinematic solid sphere (a hand, a finger): centre c, radius R, velocity v (m/s), for `time` s, then gone
+  slap(c, R, v, time) {
+    this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + EX.SLAP), new Float32Array([...c, R, ...v, time]));
+  }
+
+  // launch a splash crown around a cavity of radius R at (x, z) (speed m/s), for `frames` frames
+  crown(x, z, R, speed, frames = 2) {
+    this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + EX.CROWN), new Float32Array([x, z, R, speed]));
+    this.crownFrames = frames;
   }
 
   ripple(x, z, R, depth) {
@@ -270,7 +295,11 @@ export class Sim {
     const qn = Math.hypot(qx, qz, qw);
     const q = [qx / qn, 0, qz / qn, qw / qn];
     const B = new Float32Array(BSTRIDE);
-    const cx = Math.min(Math.max(x, r + 0.01), TANK.W - r - 0.01), cz = Math.min(Math.max(z, r + 0.01), TANK.D - r - 0.01);
+    // inside the tank, whatever the caller asks (a non-finite coordinate drops at the middle)
+    const fin = (v, d) => (Number.isFinite(v) ? v : d);
+    const cx = Math.min(Math.max(fin(x, TANK.W / 2), r + 0.01), TANK.W - r - 0.01);
+    const cz = Math.min(Math.max(fin(z, TANK.D / 2), r + 0.01), TANK.D - r - 0.01);
+    y = Math.min(Math.max(fin(y, TANK.top), r + 0.01), GRID_TOP);
     B.set([cx, y, cz, spec.type, 0, -0.2, 0, 1 / m, ...q, 0, 0, 0, r, ...he, spec.k, ...ii, 0, cx, y, cz, 0, ...q]);
     const slot = this.bodySlot % NBODY;
     this.bodySlot++;
@@ -603,30 +632,39 @@ async function main() {
     for (const o of document.querySelectorAll("[data-tool]")) o.setAttribute("aria-pressed", String(o === b));
   });
   const surfaceY = () => (latest ? latest.hmean : TANK.H0);
-  function act(cx, cy, kind = tool) {
+  // the point of the water surface (or of the front glass below it) under a canvas pixel, or null
+  function waterPoint(cx, cy) {
     const { o, d } = renderer.ray(cx, cy);
     const y = surfaceY();
-    if (Math.abs(d[1]) < 1e-4) return;
+    if (Math.abs(d[1]) < 1e-4) return null;
     let t = (y - o[1]) / d[1];
     let p = [o[0] + d[0] * t, y, o[2] + d[2] * t];
     if (t < 0 || p[0] < 0 || p[0] > TANK.W || p[2] < 0 || p[2] > TANK.D) {
       t = (TANK.D - o[2]) / d[2];
       const q = [o[0] + d[0] * t, o[1] + d[1] * t, TANK.D];
-      if (t < 0 || q[0] < 0 || q[0] > TANK.W || q[1] < 0 || q[1] > y) return;
+      if (t < 0 || q[0] < 0 || q[0] > TANK.W || q[1] < 0 || q[1] > y) return null;
       p = [q[0], y, TANK.D * 0.5];
     }
-    api.act(kind, p[0], p[2]);
+    return p;
+  }
+  function act(cx, cy, kind = tool) {
+    const p = waterPoint(cx, cy);
+    if (p) api.act(kind, p[0], p[2]);
   }
   const api = {
     act(kind, x, z) {
       const y = surfaceY();
       if (kind === "poke") { sim.poke([x, y, z], 0.045, [0, -1, 0], 0.35, 0.0, 5); sim.ripple(x, z, 0.02, 0.006); }
-      // a hand slap: water thrown up and out. The PBF tank's outward burst (3.2 m/s) is a pure divergence, which the
-      // pressure projection removes, so here the slap is mainly an upward jet
-      else if (kind === "splash") { sim.poke([x, y - 0.03, z], 0.08, [0, 1, 0], 3.0, 1.5, 2); sim.ripple(x, z, 0.045, 0.012); }
-      else sim.drop(kind, x, y + 0.13, z);
+      // a hand slap: a solid ball driven down through the surface for 40 ms (9.6 cm), then gone: the crater, and the
+      // rebound jet when it collapses. The crown sheet it throws is thinner than a cell, so it is launched directly
+      // (a 55-degree ring at the free surface around the cavity)
+      else if (kind === "splash") {
+        sim.slap([x, y + 0.055, z], 0.055, [0, -2.4, 0], 0.04); sim.crown(x, z, 0.055, 2.2, 2); sim.ripple(x, z, 0.06, 0.01);
+      }
+      else if (kind !== "stir") sim.drop(kind, x, y + 0.13, z);
     },
     stats: () => latest,
+    speed: () => speed,
     timings: () => ({ sim_ms_mean: timings.simAll.mean(), sim_ms_p95: timings.simAll.p95(), render_ms_mean: timings.renderAll.mean(),
       render_ms_p95: timings.renderAll.p95(), frame_ms_mean: timings.frameAll.mean(), frame_ms_p95: timings.frameAll.p95(),
       samples: timings.frameAll.v.length }),
@@ -718,6 +756,18 @@ async function main() {
   canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, moved: 0, b: e.button, shift: e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     if (!down) return;
+    if (tool === "stir" && down.b === 0 && !down.shift) {   // a finger (3 cm ball) dragged through the top of the water
+      const p = waterPoint(e.offsetX, e.offsetY), now = performance.now();
+      if (p && down.finger) {
+        const dt = Math.max((now - down.finger.t) / 1000, 1 / 120);
+        const v = [0, 1, 2].map((k) => Math.max(-2, Math.min(2, (p[k] - down.finger.p[k]) / dt)));
+        v[1] = 0;
+        sim.slap([p[0], p[1] - 0.012, p[2]], 0.03, v, 0.06);
+      }
+      if (p) down.finger = { p, t: now };
+      down.moved = 99;
+      return;
+    }
     const dx = e.movementX, dy = e.movementY;
     down.moved += Math.abs(dx) + Math.abs(dy);
     if (down.moved < 4) return;
@@ -751,13 +801,15 @@ async function main() {
 
   await build(nTarget);
 
-  let last = performance.now(), acc = 0, fpsT = last, fpsN = 0, fps = 0;
+  let last = performance.now(), acc = 0, fpsT = last, fpsN = 0, fps = 0, simN = 0, speed = NaN;
   const frame = (now) => {
     const dtMs = now - last;
     last = now;
     timings.frame.push(dtMs); timings.frameAll.push(dtMs);
     fpsN++;
-    if (now - fpsT > 500) { fps = (fpsN * 1000) / (now - fpsT); fpsT = now; fpsN = 0; }
+    // simulated seconds per wall second: the 2-frame catch-up cap below runs the water in slow motion when the
+    // frames take too long, and this shows it
+    if (now - fpsT > 500) { fps = (fpsN * 1000) / (now - fpsT); speed = ((simN / 60) * 1000) / (now - fpsT); fpsT = now; fpsN = 0; simN = 0; }
     acc = Math.min(acc + dtMs / 1000, 2 / 60);
     renderer.resize();
     renderer.writeUniforms(cam);
@@ -767,6 +819,7 @@ async function main() {
       sim.encode(enc, qs && stepped === 0 ? { querySet: qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } : null);
       acc -= 1 / 60; stepped++;
     }
+    if (!paused && !driving) simN += stepped;
     if (paused) acc = 0;
     if (!driving) renderer.encode(enc, qs ? { querySet: qs, begin: 2, end: 3 } : null);
     const doTs = qs && !qBusy && !driving;
@@ -801,6 +854,7 @@ async function main() {
       }).catch(() => { statBusy = false; });
     }
     $("s-fps").textContent = fps.toFixed(0);
+    $("s-speed").textContent = paused ? "paused" : Number.isFinite(speed) ? `${speed.toFixed(2)}×` : "–";
     requestAnimationFrame(frame);
   };
   function parseStats(buf) {
@@ -811,13 +865,14 @@ async function main() {
       const o = b * BSTRIDE;
       if (bf[o + 3] < 0.5) continue;
       bodies.push({ slot: b, kind: sim.bodies[b]?.kind, x: bf[o], y: bf[o + 1], z: bf[o + 2], vx: bf[o + 4], vy: bf[o + 5], vz: bf[o + 6],
-        q: [bf[o + 8], bf[o + 9], bf[o + 10], bf[o + 11]], w: [bf[o + 12], bf[o + 13], bf[o + 14]] });
+        q: [bf[o + 8], bf[o + 9], bf[o + 10], bf[o + 11]], w: [bf[o + 12], bf[o + 13], bf[o + 14]], vsub: bf[o + 23], level: bf[o + 27] });
     }
     const t = step * sim.dt;
     const out = { t, step, rms: Math.sqrt(2 * f[EX.KE]), vmax: f[EX.VMAX], meanY: f[EX.MY], dens: f[EX.DENS], spray: f[EX.SPRAY],
       hrms: f[EX.HRMS], hmin: f[EX.HMIN], hmax: f[EX.HMAX], hmean: f[EX.HMEAN], foam: f[EX.FOAM], slope: f[EX.HSLOPE],
       resMax: f[EX.RES_MAX], resRms: f[EX.RES_RMS], rhsMax: f[EX.RHS_MAX], fInt: f[EX.FINT], fMax: f[EX.FMAX],
       hl: f[EX.HL], hr: f[EX.HR], a1: f[EX.A1], hcol: f[EX.HCOL], liquid: f[EX.LIQ], force0: f[EX.FORCE], vocc: f[EX.VOCC],
+      hcoli: f[EX.HCOLI], ripm: f[EX.RIPM],
       bodies, n: sim.n };
     if (!base && t > 0.2 && t < 1.5) base = { hmean: out.hmean, vocc: out.vocc };
     out.drift = base ? out.vocc / base.vocc - 1 : NaN;            // occupied (geometric) volume
