@@ -1083,3 +1083,71 @@ Known gaps:
 2. The column surface assumes no overhangs (a breaking crest or an air pocket under a body is approximated).
 3. tau at 50K comes from 8-18% decay in 40 s, so it is rough.
 4. Free droplets are few at this cell size.
+
+## 2026-12-14: FLIP tank, round 12 fixes (tank3d_flip.*)
+
+The round-12 peer reviews (Gemini, Astra) said to keep classical FLIP/APIC and fix specific bugs. Done:
+
+- **Bodies: analytic buoyancy, no voxel pressure.** The fluid -> body pressure sum (cell-centre q on whole voxel
+  faces: about +rho g h/2 of phantom lift on bottom faces, plus staircase area error) is gone. Each body gets
+  rho g V_sub from its exact displaced volume below a least-squares plane fitted to the uncovered column heights
+  around it (sphere cap exactly; box by 216 sub-boxes), the plane's slope as the hydrostatic part of the wave force,
+  drag toward the water around it, and an added mass 0.5 rho V_sub. The fluid still sees bodies as moving solids.
+  Particle push-out margin 0. Floor contact: rolling resistance, and static friction below 3 cm/s for sinking bodies.
+  Bodies are clamped into the tank, speed-limited, and reset if a component goes non-finite.
+- **Column surface.** A solid cell now counts as filled only when water lies above it (a submerged stone), so a
+  floating body's dry top no longer raises its columns; a cell partly inside a solid counts f / (1 - solid
+  fraction). Columns covered by a floating body are marked; the drawn surface fills them from the nearest ring.
+  The inverse-hat 3D level set was not tried: the column surface keeps T and the still pool, and the peers agreed
+  it is sound for this tank.
+- **Ballistic spray.** A particle more than a cell above its column's surface with volume fraction < 0.35 around it
+  leaves the grid: no P2G, no grid velocity, v += g dt, x += v dt, until it is below the surface + a quarter cell or
+  in filled cells (> 0.6), then it deposits its mass and momentum by P2G again. Spray above the 44 cm glass rim may
+  leave the tank; spray that comes down outside the glass is spilled (parked, counted). No invisible walls or
+  ceiling for spray. Droplets are drawn at about 0.35 s, varied.
+- **Splash.** A kinematic solid ball (R 5.5 cm) driven down at 2.4 m/s for 40 ms makes the crater; its removal makes
+  the rebound (Worthington) jet. The crown sheet is thinner than a cell, so it is launched directly: the top 2.5 cm
+  in a ring R-2R around the cavity goes up and out at 55 degrees (2.2 m/s at the rim, cos(5 theta) speed ripple for
+  fingers) as ballistic spray.
+- **Pressure solve:** a liquid cell shut in by solids and glass (a stone in a corner) had a zero diagonal and made
+  NaN, which emptied the tank (the coordinator's out-of-tank drop report). Now q = 0 there, plus a 1e-4 diagonal
+  shift so an enclosed pocket stays bounded.
+- **Wall friction** (sub-grid boundary layer): first tangential faces next to the glass and floor lose u_t at rate
+  c / h_normal (c 1.0e-3 m/s glass, 2.8e-3 floor; resolution independent by construction), after u_old is saved,
+  gravity added after it (first version divided gravity too, which drove a circulation and super-exponential decay).
+- **Render from the solver.** Drawn height = Catmull-Rom of the column heights + 0.5 x particle detail (the Shepard
+  surface minus its own column-wide blur) + the zero-mean ripple layer. Spray is excluded. Detail blur 1 spacing:
+  0.2 showed the seeding lattice as ridges. Foam tau 1.2 s. Ripples: 9-point isotropic Laplacian, kicks from body
+  waterlines and landing droplets, mean removed each frame. Shading normals from a quadratic B-spline of the gradient
+  map. A Stir tool drags a 3 cm finger through the water. HUD shows sim speed (simulated s per wall s).
+
+Measured in an isolated headless Edge (same GPU, shared), scripted per-frame driver, GPU timestamps, 1280x720:
+
+| Gate | 20K (32x17x14) | 50K (44x22x18) | target |
+|---|---|---|---|
+| period, 9 / 20 mm, 0.3-120 s fit | 1.4003 / 1.4017 s | 1.3804 / 1.3859 s | 1.390 +- 0.015 |
+| tau, 9 / 20 mm | 53.5 / 38.9 s | 67.4 / 52.5 s | 40-90 s |
+| tau 50K / 20K | 1.26 / 1.35 | | 0.75-1.35 |
+| drift, 60 s of a 2 cm slosh | -0.036% | 0.000% | < 0.2% |
+| still pool rms, 10 s / 60 s | 0.19 / 0.22 mm/s | 0.11 / 0.04 mm/s | < 0.3-1 |
+| drawn - solver surface (same region, same frame), slosh | -0.001 mm (max 0.009) | -0.004 mm (max 0.009) | < 0.5 mm |
+| ball draft (r 5 cm, rho 180; exact 27.1 mm) | 26.8 mm (own level 27.1), jitter 0.8 mm | 26.7 (27.1), 1.3 mm | 27.1 +- 3 |
+| crate draft (rho 520; exact 46.8 mm upright) | 46.7 mm by volume (tilted, low corner 67 mm) | 46.7 (68) | 46.8 +- 3 |
+| stone creep, 5-35 s | 0.14 mm | 0.11 mm | < 1-2 mm |
+| splash at 0.05 s | crater 87 mm, 44 airborne > 3 cm, 75 droplets | crater 91 mm, 167 airborne, 184 droplets | |
+| splash 0.1-0.2 s | crown to 19 cm, rebound jet to 21 cm | crown 26 cm, jet 25 cm | |
+| 60 s stress (2 cm slosh, 8 bodies + 2 out-of-tank drops, 40 splashes) | finite, bodies in tank, fill 0.9996, fmax 1.10, 57 spilled | finite, fill 0.9994, fmax 1.24, 258 spilled | |
+| stress sim mean / p95, sim + render p95 | 1.6 / 2.5, 4.3 ms | 3.1 / 6.9, 9.6 ms | p95 < 12 ms |
+
+Before (31953d6): ball 16.7 mm, crate 36.8 mm, 50K splash a 20 cm jet with 0 particles outside 8 cm, drawn surface
+-0.7% (-1.8 mm) in a slosh, tau 60-400 s (50K/20K about 3-5x), a body near a corner could empty the tank.
+
+Gaps:
+1. tau at 20K, 20 mm is 38.9 s, just under 40 (the first 40 s decay at 30 s; numerical, amplitude dependent at 20K).
+   Weaker walls fix it but push the 50K/20K ratio over 1.35.
+2. The 50K period drifts to 1.374-1.382 s as the amplitude falls (late window), still inside +-0.015 overall.
+3. The crown is launched kinematically (sub-cell sheet), not resolved. Spilled water is lost (0.5% in the stress
+   test with 40 splashes, some near the glass).
+4. The crate floats tilted (its metacentric height is negative upright at rho 520), so its draft is reported by
+   submerged volume.
+5. The 2-frame catch-up cap stays; the HUD now shows when the water runs slow. No display fps measured (owner).
