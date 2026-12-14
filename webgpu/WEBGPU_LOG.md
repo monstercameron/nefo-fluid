@@ -358,3 +358,121 @@ Dispatch overhead is not a factor: 0.8 us per dispatch+barrier measured with 100
 ~/.venvs/nefo-wgpu/Scripts/python.exe xcheck_native.py         # -> testdata/
 py -3 -m http.server 8795 --bind 127.0.0.1                     # then index.html, ?bench=1, ?xcheck=1
 ```
+
+## Public demo: 2D water tank on GitHub Pages (2026-12-14)
+
+Live at https://monstercameron.github.io/nefo-fluid/demo/ (the paper stays at the site root and links to it).
+
+**Files.**
+- `demo.html` + `demo.js`: the tank page. It reuses `FluidEngine` and adds no engine code of its own.
+  - Controls: model, K, J (0/1/2), energy limiter, damping (x0.99 per step), particles (1,800 / 5,000 / 10,000),
+    scene (dam break, still pool, drop, double dam break), Reset, Pause. URL parameters give the same settings.
+  - Pointer: a press kicks the water outward (2.5 m/s); a drag pulls the water within 9 cm towards the cursor
+    velocity.
+  - Render: two passes. Additive splats (radius 1.8 spacings) go into an rgba16float density/speed texture. A
+    composite pass then draws the water, iso-level 0.7, tinted by the water just above and by the height, with a
+    surface rim, foam on fast water and the glass tank.
+  - Stats: ms per step from GPU timestamps on a ring of readback buffers; % of the 4 ms budget, model, K, J,
+    particles, spray %, fps. The spray (isolated fraction, as `sim/bench.py`) is read back asynchronously every
+    10 steps; nothing is read back per frame.
+  - A clear message is shown when WebGPU (or the 32 KB workgroup limit) is missing.
+- `shaders/extras.wgsl`: `fluid.js` `buildSource` appends it to either main shader.
+  - Jacobi finish: `k_jacobi` + `k_jacobi_commit`, a port of `engine/kernels.cu` `k_jacobi` (= `sim/solver.py`
+    `jacobi_iteration`, alpha 0.1).
+  - Limiter and damping (`viewer3d/server.py` `dissipate`): `k_energy_part` / `k_energy_total` do a two-level
+    reduction of mean |v|^2/2, mean y and the isolated count; `k_scale_v` applies the factor.
+  - `k_poke`.
+- `fluid.js`:
+  - `planJacobi`, `planStep(K, J)`, `encodeStep(..., jacobi)`;
+  - `planEnergyStart` / `planEnergyEnd` / `planPoke` / `setControls` / `setPoke`;
+  - two new F regions, whose offsets go in the spare `fo2.zw`.
+  `k_neighbours` gains `VIS = 2` (candidate neighbours without the coarse-cell claims) in both `fluid.wgsl` and
+  `fluid_f16.wgsl`: a Jacobi iteration must not claim cells that only the learned iteration's `k_apply` releases.
+  `native.py`, `index.html` / `main.js` (`?bench=1` checked after the change) and `check.py` are unchanged.
+- One step of the demo is one compute pass: [poke] [energy at start] begin_step, K learned iterations, J Jacobi
+  iterations, finish_step, energy at end [scale v]. The limiter keeps the poke's work because E0 is measured after
+  the poke, as in the viewer.
+- `weights/e5-b3-long`, `e5-b35-long-j1`, `e5-b3-long-3lvl`: exported with `export.py` from
+  `runs/fleet/<name>/weights.pt` (step 30000). These are the top 3 of the 10 s energy bench (no limiter, mean of dam
+  break, still pool and drop).
+  - Configs: width 96, depth 1, weighted, 1 coarse round; levels 4/16, and 4/16/64 for the 3-level model. All are
+    supported.
+  - Demo defaults: K=5 + J=1, K=5 + J=1, and K=3 + J=1 for the 3-level model.
+- `.github/workflows/pages.yml`: Pages now builds from GitHub Actions (`build_type=workflow`). The workflow copies
+  `docs/` to the root of `_site/` and `demo.html` (as `demo/index.html`), `demo.js`, `fluid.js`, `shaders/*.wgsl`
+  and the 3 models' weights to `_site/demo/`. No source is duplicated in the repository.
+
+**Default precision: fp32 module.** The demo uses `fluid.wgsl` unless `?f16=1` is given. Measured in the browser
+pane, the pipelines took 11 s to build with `fluid_f16.wgsl` against 1.1 s with fp32, and the step times at
+1.8K were the same within noise on the shared GPU. `check.py` verifies the fp32 module.
+
+### Export check (`check.py`, 60 Hz K=5, native Vulkan fp32, engine/check.py tolerances)
+
+The tolerances are those in the header of the table under "Check" above. The last two columns are rollout position
+RMSE in spacings, engine vs reference / chaos twin vs reference. The run used a scratch wrapper that adds the three
+names to `CHECKPOINTS`. All three pass. engine/check.py's single-run bulk criterion fails for two of them, as it did
+for v5, v6 and v7 at this config (see "Bulk metrics: why the criterion changed").
+
+| weights | verdict | g_rel | y0_rel | h2_rel | y4_rel | direction | log scale | update (sp) | RMSE step 1 | RMSE step 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| e5-b3-long | **PASS** (single-run bulk: PASS) | 4.0e-05 | 2.4e-03 | 2.3e-03 | 3.4e-03 | 7.9e-03 | 2.1e-04 | 1.7e-04 | 1.3e-04 / 8.0e-06 | 0.099 / 0.063 |
+| e5-b35-long-j1 | **PASS** (single-run bulk: FAIL) | 3.9e-05 | 2.3e-03 | 2.7e-03 | 4.1e-03 | 7.7e-03 | 2.2e-04 | 3.5e-04 | 1.1e-04 / 6.0e-06 | 0.182 / 0.135 |
+| e5-b3-long-3lvl | **PASS** (single-run bulk: FAIL) | 3.9e-05 | 1.4e-03 | 2.6e-03 | 2.6e-03 | 6.3e-03 | 7.6e-06 | 1.4e-04 | 1.1e-04 / 6.0e-06 | 0.083 / 0.064 |
+
+### Jacobi finish vs PyTorch (browser, Dawn, 1800 particles, 60 Hz)
+
+The reference is `sim/solver.py` `jacobi_iteration` (alpha 0.1). The start is the warm state after 10 learned steps
+of each model. Errors are max over particles in spacings (RMSE in brackets).
+
+| weights | 1 Jacobi from the initial guess | 2 Jacobi | 1 Jacobi from torch's post-K candidate | K learned | K learned + 1 Jacobi |
+|---|---|---|---|---|---|
+| e5-b3-long (K=5) | 5.6e-6 (6.4e-7) | 1.3e-5 (1.1e-6) | 1.1e-5 (1.0e-6) | 2.0e-4 (3.3e-5) | 0.015 (5.6e-4) |
+| e5-b35-long-j1 (K=5) | 4.5e-6 (6.9e-7) | 1.3e-5 (1.3e-6) | 1.1e-5 (9.4e-7) | 2.6e-4 (5.3e-5) | 0.022 (2.0e-3) |
+| e5-b3-long-3lvl (K=3) | 6.4e-5 (1.7e-6) | 6.1e-5 (2.4e-6) | 2.0e-5 (1.5e-6) | 2.2e-4 (2.5e-5) | 0.023 (1.0e-3) |
+
+- The Jacobi move itself is up to 0.37 spacings from the initial guess and 0.026-0.031 after the learned
+  iterations.
+- From torch's state the kernel matches to about 1e-5 spacings.
+- "K learned + 1 Jacobi" from the engine's own learned candidate differs more: up to 0.02 spacings at a few
+  particles, with an RMSE of about 1e-3. This is consistent with the Gauss-Newton diagonal switching at c = 0. The
+  learned iterations leave many particles near zero compression, so the engine's 2e-4-spacing differences flip the
+  `active` term of the diagonal there. The jump does not show when the Jacobi iteration starts from torch's own
+  candidate.
+- With `?f16=1` the K-learned error is 1.1e-3-1.3e-3 max and the Jacobi rows are unchanged.
+
+### Measured in the browser pane
+
+Conditions: Chrome/Dawn, NVIDIA RTX Spark N1X. The GPU was shared the whole time with the owner's live viewer,
+`check.py` and other agents' forensics jobs, so medians move by about 2x between runs. fp32 module, subgroups on.
+
+| config | ms per step, median (min) | % of 4 ms (median) | display fps |
+|---|---|---|---|
+| e5-b3-long K5 J1, 1,800 | 4.0-4.6 (3.6-3.9) | 100-115 % | 60 |
+| e5-b35-long-j1 K5 J1, 1,800 | 4.4 (3.9) | 110 % | 60 |
+| e5-b3-long-3lvl K3 J1, 1,800 | 3.5 (3.1) | 88 % | 60 |
+| e5-b3-long K5 J1, 5,000 | 7.3 (6.6) | 182 % | 60 |
+| e5-b3-long K5 J1, 10,011 (one run) | 11.7 (9.8) | 292 % | 60 |
+
+- Live on Pages: e5-b3-long at 1.8K ran at 4.1 ms median and 60 fps. The first step came about 2.4 s after the
+  page opened.
+
+Spray at 1,800 particles, dam break, e5-b3-long K5 J1. Spray is the isolated fraction, sampled every 10 steps;
+energy is mean |v|^2/2 + g y at 10 s (rest about 0.976):
+
+| stabilisers | spray mean 2-10 s | spray at 10 s | energy at 10 s |
+|---|---|---|---|
+| off | 0.86 % | 0.28 % | 1.088 |
+| limiter | 0.77 % | 0.17 % | 0.979 |
+| damping x0.99 | 0.04 % | 0 % | 0.969 |
+| both | 0.03 % | 0 % | 0.969 |
+
+- At 2.5 s (the splash after impact) the display read 2.7 % spray with no stabilisers and 0.1 % with both.
+  Screenshots show visible droplets only in the first case.
+- J=2 gave similar numbers (off 0.80 %, limiter 0.65 %, damping 0.04 %, both 0.06 %).
+- At 5,000 particles the same model boils at the surface (4.2 % spray at 5 s, no stabilisers), as expected for a
+  model trained at 1.8K.
+
+**Left:**
+- The f16 module's 11 s pipeline build time; it could be cut with fewer pipelines or a cache.
+- The 1.8K step is at about 100 % of the budget, so it does not yet fit 4 ms.
+- The depth tint shows faint vertical streaks under a rippled surface.

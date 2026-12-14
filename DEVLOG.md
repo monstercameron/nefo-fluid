@@ -820,3 +820,26 @@ render looks and works like a real fish tank but in real time".
   - 10K particles in < 4 ms.
 - **Tank:** the 3D viewer shows it running in real time and reads as a glass fish tank: water that settles calmly,
   sloshes and carries waves when disturbed, and floats and sinks objects.
+
+### 2026-12-14: public 2D water-tank demo on GitHub Pages (agent: webgpu demo)
+- **Live:** https://monstercameron.github.io/nefo-fluid/demo/. The paper stays at the root and links to the demo from
+  §1 and §4.2.
+  - Pages now builds from `.github/workflows/pages.yml` (GitHub Actions): `docs/` plus the demo files copied from
+    `webgpu/`.
+- **Models:** the top 3 of the 10 s energy bench: e5-b3-long (default, K5 + J1), e5-b35-long-j1 (K5 + J1) and
+  e5-b3-long-3lvl (K3 + J1). All three are exported to `webgpu/weights/`. `check.py` (60 Hz K5, fp32 Vulkan):
+  PASS for all three (ensemble criterion; iteration errors g_rel <= 4e-5, y4_rel <= 4.1e-3, update <= 3.5e-4 spacings).
+- **Engine additions (WGSL, `webgpu/shaders/extras.wgsl`):**
+  - The classical Jacobi finish, a port of `k_jacobi`. Against `sim/solver.py` from the same state it agrees to
+    about 1e-5 spacings.
+  - The energy limiter and damping as GPU reductions, with no per-frame readback.
+  - The spray fraction, and the pointer poke.
+- **Spray (1.8K dam break, 2-10 s mean):** off 0.86 %, limiter 0.77 %, damping 0.04 %, both 0.03 %. This confirms the
+  owner's "almost no spray" observation for the stabilised versions.
+- **Speed in the browser pane (shared GPU):**
+  - 1.8K K5 J1: 4.0-4.6 ms median, 60 fps.
+  - 5K: 7.3 ms, 60 fps.
+  - 10K: 11.7 ms, 60 fps.
+- **Precision:** the demo uses the fp32 module by default. The f16 module's pipelines took 11 s to build in Chrome,
+  against 1.1 s for fp32.
+- Details are in `webgpu/WEBGPU_LOG.md`, "Public demo".
