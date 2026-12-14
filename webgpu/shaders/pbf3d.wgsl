@@ -34,6 +34,11 @@ const C_OVER: u32 = 0u;     // particles whose candidate count exceeded the list
 const C_MAXNB: u32 = 1u;    // largest candidate count (this frame)
 const C_SKIN: u32 = 2u;     // particles that moved more than half the skin inside one substep (this frame)
 const C_PINCH: u32 = 3u;    // projections where glass and a body both claimed a particle (this frame)
+// diagnostics, cumulative until the host clears them (tank.sim.counters): how often the solver's limits act
+const C_ATTRACT: u32 = 4u;  // PBF lambdas that pull (C < 0 on the two-sided bulk constraint)
+const C_MOVECAP: u32 = 5u;  // PBF per-iteration move caps that clipped a correction
+const C_SPEEDCAP: u32 = 6u; // speed caps that clipped a velocity
+const C_CLAMP: u32 = 7u;    // hard glass clamps that moved a particle (after the fill pressure)
 
 // scalars in F at U.fo.w
 const EX_KE: u32 = 0u;       // mean |v|^2 / 2
@@ -70,9 +75,12 @@ struct Params {
   ph5: vec4f,         // 1 / shape(dq), spacing, inv_n, (skin / 2)^2
   ph6: vec4f,         // foam speed v0, 1 / (v1 - v0), foam decay per substep, bulk threshold (density ratio)
   ph7: vec4f,         // h^2, rest depth / 2, body linear drag (1/s), body angular drag (1/s)
-  hf: vec4<u32>,      // heightfield nx, nz, blur radius (cells), 0
+  hf: vec4<u32>,      // heightfield nx, nz, blur radius (cells), F: DFSPH multipliers (kappa)
   hf2: vec4f,         // cell x, cell z, splat radius, blur sigma (cells)
   hf3: vec4f,         // grid top (y), refraction 1/1.33, caustic max, bilateral density threshold
+  df: vec4f,          // DFSPH: warm-start factor gamma, divergence-solve density threshold; 1 / interior
+                      // neighbours within h; wall multiplier factor (the fill stands in for mirrored
+                      // particles with lambda_i: 2; 1 = the original one-sided form)
 }
 
 @group(0) @binding(0) var<uniform> U: Params;
@@ -84,6 +92,7 @@ struct Params {
 @group(0) @binding(6) var<storage, read_write> HF: array<vec4f>;
 
 override CUR: u32 = 2u;   // lambda / delta / velocity: the segment holding the current x* (S_P0 or S_P1)
+override MODE: u32 = 0u;  // DFSPH solve: 0 = density (C + dt dC/dt <= 0), 1 = divergence (dC/dt <= 0)
 
 fn N() -> u32 { return U.sz.x; }
 fn ps(seg: u32, i: u32) -> u32 { return seg * U.sz.x + i; }
@@ -218,6 +227,7 @@ fn project_book(p0: vec3f, disp_in: array<vec3f, 8>) -> vec3f {
   var disp = disp_in;
   let r = U.ph3.z;
   var p = clamp_tank(p0);
+  if (any(p != p0)) { atomicAdd(&A[U.sz2.w + C_CLAMP], 1); }
   var touched = 0u;
   for (var b = 0u; b < NBODY; b++) {
     if (!body_near(b, p, r)) { continue; }
@@ -325,7 +335,7 @@ fn k_predict(@builtin(global_invocation_id) gid: vec3u) {
   var v = v4.xyz;
   v.y -= U.ph0.w * dt;
   let sp = length(v);
-  if (sp > U.ph4.z) { v *= U.ph4.z / sp; }
+  if (sp > U.ph4.z) { v *= U.ph4.z / sp; atomicAdd(&A[U.sz2.w + C_SPEEDCAP], 1); }
   PS[ps(S_V, i)] = vec4f(v, v4.w);
   var none: array<vec3f, 8>;
   let p = project_book(PS[ps(S_X, i)].xyz + dt * v, none);
@@ -477,9 +487,12 @@ fn k_lambda(@builtin(global_invocation_id) gid: vec3u) {
   let fl = fill_all(xi);
   let dens = U.ph1.w * sum * ir + fl.x;
   let C = dens - 1.0;
+  // the move is lambda (own + m grad fill) (m = U.df.w), so C_i changes by lambda (own + grad fill) . (own + m grad fill)
+  let pushed = own + U.df.w * fl.yzw;
   own += fl.yzw;
   var lam = 0.0;
-  if (C > 0.0 || dens > U.hf3.w) { lam = -C / (dot(own, own) + sq + U.ph2.z); }
+  if (C > 0.0 || dens > U.hf3.w) { lam = -C / (max(dot(own, pushed), 0.0) + sq + U.ph2.z); }
+  if (lam > 0.0) { atomicAdd(&A[U.sz2.w + C_ATTRACT], 1); }
   F[U.fo.x + i] = lam;
   F[U.fo.y + i] = dens;
 }
@@ -528,16 +541,16 @@ fn k_delta(@builtin(global_invocation_id) gid: vec3u) {
       any_body = true;
     }
   }
-  dp += li * acc.yzw;
+  dp += U.df.w * li * acc.yzw;   // the glass/body stand-in carries the mirrored multiplier (df.w = 2)
   let om = U.ph2.w;
   dp *= om;
   var scale = 1.0;
   let len = length(dp);
-  if (len > U.ph4.y) { scale = U.ph4.y / len; dp *= scale; }
+  if (len > U.ph4.y) { scale = U.ph4.y / len; dp *= scale; atomicAdd(&A[U.sz2.w + C_MOVECAP], 1); }
   if (any_body && li != 0.0) {
     let P = 1.0 - acc.x;
     for (var b = 0u; b < NBODY; b++) {
-      if (fb[b] > 0.0) { disp[b] = (scale * om * li * P / (1.0 - fb[b])) * gb[b]; }
+      if (fb[b] > 0.0) { disp[b] = (U.df.w * scale * om * li * P / (1.0 - fb[b])) * gb[b]; }
     }
   }
   let other = select(S_P0, S_P1, CUR == S_P0);
@@ -571,18 +584,20 @@ fn k_viscous(@builtin(global_invocation_id) gid: vec3u) {
   let inv_h = U.ph1.y;
   let hsq = U.ph7.x;
   var acc = vec3f(0.0);
+  var near = 0.0;
   for (var k = 0u; k < cnt; k++) {
     let j = I[U.io.w + k * n + i];
     let d = xi.xyz - PS[ps(S_X, j)].xyz;
     let r2 = dot(d, d);
     if (r2 < hsq) {
       acc += shape(sqrt(r2) * inv_h) * (PS[ps(S_V, j)].xyz - vi);
+      near += 1.0;
     }
   }
   let v = vi + U.ph4.x * U.ph1.w * U.ph2.y * acc;
-  // bulk-ness = density ratio including the glass fill (kernel weighted, so glass corners count as full): ~1 inside,
-  // ~0.5 on a free surface, well below that in thin sheets and droplets
-  let bulk = F[U.fo.y + i];
+  // bulk-ness = neighbours within h (self excluded) over an interior particle's count, with the glass fill counted
+  // as the neighbours it replaces: ~1 inside, ~0.5 on a free surface, 0 for an isolated droplet
+  let bulk = near * U.df.z + fill_glass(xi.xyz).x;
   F[U.fo2.w + i] = bulk;
   let surface = clamp((0.95 - bulk) / 0.35, 0.0, 1.0);   // 1 near a free surface, 0 deep inside
   let gen = clamp((length(v) - U.ph6.x) * U.ph6.y, 0.0, 1.0) * surface;
@@ -595,9 +610,239 @@ fn k_commit_v(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= N()) { return; }
   let vs = PS[ps(S_VS, i)];
-  PS[ps(S_V, i)] = vec4f(vs.xyz, 0.0);
+  PS[ps(S_V, i)] = vec4f(vs.xyz, PS[ps(S_V, i)].w);
   let x = PS[ps(S_X, i)];
   PS[ps(S_X, i)] = vec4f(x.xyz, vs.w);
+}
+
+// ------------------------------------------------------------------------------------------- DFSPH substep
+// Divergence-free SPH (Bender & Koschier) on the same constraint C_i = rho_i / rho0 + fill_i - 1, its gradients and
+// neighbour list, solved on velocities with positions fixed for the whole substep:
+//   begin (cells of x) -> sort -> neighbours -> prepare (alpha_i = 1 / (sum_k |grad_k C_i|^2 + eps), rho_i)
+//   -> divergence solve (dC/dt <= 0, bulk only) -> v += g dt -> density solve (C + dt dC/dt <= 0) -> x += v dt.
+// Each solve: kappa_i = -omega max(err_i, 0) alpha_i, then v_i += [sum_j (kappa_i + kappa_j) grad W_ij / rho0
+// + kappa_i grad fill_i] / dt (momentum conserving; the body's share of the fill gradient is booked on the body).
+// Both solves are warm-started from gamma times the previous substep's summed kappa (V.w density, P0.w divergence),
+// which carries the hydrostatic and wave pressure across substeps instead of rebuilding it from zero.
+
+struct FillParts {
+  acc: vec4f,                  // combined fill and its gradient
+  share: array<vec3f, 8>,      // body b's share of the gradient (product rule), zero when b is not touching
+  any_body: bool,
+}
+
+fn fill_parts(xi: vec3f) -> FillParts {
+  var f: FillParts;
+  f.acc = fill_glass(xi);
+  f.any_body = false;
+  var fb: array<f32, 8>;
+  var gb: array<vec3f, 8>;
+  for (var b = 0u; b < NBODY; b++) {
+    fb[b] = 0.0;
+    f.share[b] = vec3f(0.0);
+    if (!body_near(b, xi, U.ph1.x)) { continue; }
+    let sd = body_sdf(b, xi);
+    let t = fill_tab(max(sd.x, 0.0));
+    if (t.x > 0.0) {
+      fb[b] = t.x;
+      gb[b] = t.y * sd.yzw;
+      f.acc = fill_combine(f.acc, t.x, gb[b]);
+      f.any_body = true;
+    }
+  }
+  if (f.any_body) {
+    let P = 1.0 - f.acc.x;
+    for (var b = 0u; b < NBODY; b++) {
+      if (fb[b] > 0.0) { f.share[b] = (P / max(1.0 - fb[b], 1e-3)) * gb[b]; }
+    }
+  }
+  return f;
+}
+
+fn body_vel_at(b: u32, p: vec3f) -> vec3f {
+  let o = bbase(b);
+  let v = vec3f(F[o + 4u], F[o + 5u], F[o + 6u]);
+  let w = vec3f(F[o + 12u], F[o + 13u], F[o + 14u]);
+  return v + cross(w, p - bpred(b));
+}
+
+fn kap_sum(i: u32) -> f32 {
+  if (MODE == 1u) { return PS[ps(S_P0, i)].w; }
+  return PS[ps(S_V, i)].w;
+}
+
+fn set_kap_sum(i: u32, k: f32) {
+  if (MODE == 1u) { let p = PS[ps(S_P0, i)]; PS[ps(S_P0, i)] = vec4f(p.xyz, k); }
+  else { let v = PS[ps(S_V, i)]; PS[ps(S_V, i)] = vec4f(v.xyz, k); }
+}
+
+// cells of x (positions stay fixed until k_df_move); P0 = x for the neighbour search and the skin check (P0.w keeps
+// the divergence warm start)
+@compute @workgroup_size(256)
+fn k_df_begin(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= N()) { return; }
+  let x = PS[ps(S_X, i)].xyz;
+  PS[ps(S_P0, i)] = vec4f(x, PS[ps(S_P0, i)].w);
+  let c = cell_index(cell_coord(x));
+  I[U.io.x + i] = c;
+  I[U.io.y + i] = u32(atomicAdd(&A[c], 1));
+}
+
+@compute @workgroup_size(256)
+fn k_df_prepare(@builtin(global_invocation_id) gid: vec3u) {
+  let n = N();
+  let i = gid.x;
+  if (i >= n) { return; }
+  let xi = PS[ps(S_X, i)].xyz;
+  let cnt = I[U.io.z + i];
+  let inv_h = U.ph1.y;
+  let ir = U.ph2.y;
+  let hsq = U.ph7.x;
+  var sum = 1.0;
+  var own = vec3f(0.0);
+  var sq = 0.0;
+  for (var k = 0u; k < cnt; k++) {
+    let d = xi - PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    let r2 = dot(d, d);
+    if (r2 < hsq) {
+      let r = sqrt(r2 + 1e-30);
+      sum += shape(r * inv_h);
+      let g = grad_w(d, r) * ir;
+      own += g;
+      sq += dot(g, g);
+    }
+  }
+  let fl = fill_glass(xi);   // bodies change alpha little; their fill enters the error and the push
+  let pushed = own + U.df.w * fl.yzw;
+  own += fl.yzw;
+  F[U.fo.x + i] = 1.0 / (max(dot(own, pushed), 0.0) + sq + U.ph2.z);
+  F[U.fo.y + i] = U.ph1.w * sum * ir + fill_all(xi).x;
+}
+
+// kappa_i = gamma * (previous substep's summed kappa), and the running sum restarts
+@compute @workgroup_size(256)
+fn k_df_warm(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= N()) { return; }
+  F[U.hf.w + i] = U.df.x * kap_sum(i);
+  set_kap_sum(i, 0.0);
+}
+
+// error of the current velocities and the Jacobi multiplier
+@compute @workgroup_size(256)
+fn k_df_rate(@builtin(global_invocation_id) gid: vec3u) {
+  let n = N();
+  let i = gid.x;
+  if (i >= n) { return; }
+  let xi = PS[ps(S_X, i)].xyz;
+  let vi = PS[ps(S_V, i)].xyz;
+  let cnt = I[U.io.z + i];
+  let inv_h = U.ph1.y;
+  let hsq = U.ph7.x;
+  var rate = 0.0;
+  for (var k = 0u; k < cnt; k++) {
+    let j = I[U.io.w + k * n + i];
+    let d = xi - PS[ps(S_X, j)].xyz;
+    let r2 = dot(d, d);
+    if (r2 < hsq) {
+      rate += dot(grad_w(d, sqrt(r2 + 1e-30)), vi - PS[ps(S_V, j)].xyz);
+    }
+  }
+  rate *= U.ph2.y;
+  let fp = fill_parts(xi);
+  rate += dot(fp.acc.yzw, vi);
+  if (fp.any_body) {
+    for (var b = 0u; b < NBODY; b++) { rate -= dot(fp.share[b], body_vel_at(b, xi)); }
+  }
+  let dens = F[U.fo.y + i];
+  var err = U.ph0.y * rate;
+  if (MODE == 0u) { err += dens - 1.0; }
+  else if (dens < U.df.y) { err = 0.0; }
+  // one-sided (only compression is corrected) except inside the bulk (density above U.hf3.w), where expansion is
+  // corrected too
+  if (dens <= U.hf3.w) { err = max(err, 0.0); }
+  F[U.hf.w + i] = -U.ph2.w * err * F[U.fo.x + i];
+}
+
+// v_i += [sum_j (kappa_i + kappa_j) grad W_ij / rho0 + kappa_i grad fill_i] / dt; the body share is booked
+@compute @workgroup_size(256)
+fn k_df_apply(@builtin(global_invocation_id) gid: vec3u) {
+  let n = N();
+  let i = gid.x;
+  if (i >= n) { return; }
+  let xi = PS[ps(S_X, i)].xyz;
+  let ki = F[U.hf.w + i];
+  let cnt = I[U.io.z + i];
+  let inv_h = U.ph1.y;
+  let hsq = U.ph7.x;
+  var dp = vec3f(0.0);
+  for (var k = 0u; k < cnt; k++) {
+    let j = I[U.io.w + k * n + i];
+    let kj = F[U.hf.w + j];
+    if (ki == 0.0 && kj == 0.0) { continue; }
+    let d = xi - PS[ps(S_X, j)].xyz;
+    let r2 = dot(d, d);
+    if (r2 < hsq) { dp += (ki + kj) * grad_w(d, sqrt(r2 + 1e-30)); }
+  }
+  dp *= U.ph2.y;
+  if (ki != 0.0) {
+    let fp = fill_parts(xi);
+    dp += U.df.w * ki * fp.acc.yzw;
+    if (fp.any_body) {
+      let k = -U.ph3.w * U.ph0.z;   // -m / dt
+      for (var b = 0u; b < NBODY; b++) {
+        let sh = fp.share[b];
+        if (dot(sh, sh) > 0.0) { add_impulse(b, xi, (k * U.df.w * ki) * sh); }
+      }
+    }
+  }
+  let v = PS[ps(S_V, i)];
+  PS[ps(S_V, i)] = vec4f(v.xyz + dp * U.ph0.z, v.w);
+  set_kap_sum(i, kap_sum(i) + ki);
+}
+
+@compute @workgroup_size(256)
+fn k_df_gravity(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= N()) { return; }
+  let v = PS[ps(S_V, i)];
+  PS[ps(S_V, i)] = vec4f(v.x, v.y - U.ph0.w * U.ph0.y, v.z, v.w);
+}
+
+// x += v dt (speed capped), projected out of the glass and bodies (bookings as in PBF); v = (x_new - x) / dt
+@compute @workgroup_size(256)
+fn k_df_move(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= N()) { return; }
+  let x = PS[ps(S_X, i)];
+  let v4 = PS[ps(S_V, i)];
+  var v = v4.xyz;
+  let sp = length(v);
+  if (sp > U.ph4.z) { v *= U.ph4.z / sp; atomicAdd(&A[U.sz2.w + C_SPEEDCAP], 1); }
+  var none: array<vec3f, 8>;
+  let q = project_book(x.xyz + U.ph0.y * v, none);
+  PS[ps(S_V, i)] = vec4f((q - x.xyz) * U.ph0.z, v4.w);
+  PS[ps(S_X, i)] = vec4f(q, x.w);
+  let m = q - PS[ps(S_TP, i)].xyz;
+  if (dot(m, m) > U.ph5.w) { atomicAdd(&A[U.sz2.w + C_SKIN], 1); }
+}
+
+// diagnostics: density ratio (incl. fill) of the committed positions x, into F[fo.y] (host probes only)
+@compute @workgroup_size(256)
+fn k_measure_dens(@builtin(global_invocation_id) gid: vec3u) {
+  let n = N();
+  let i = gid.x;
+  if (i >= n) { return; }
+  let xi = PS[ps(S_X, i)].xyz;
+  let cnt = I[U.io.z + i];
+  var sum = 1.0;
+  for (var k = 0u; k < cnt; k++) {
+    let d = xi - PS[ps(S_X, I[U.io.w + k * n + i])].xyz;
+    let r2 = dot(d, d);
+    if (r2 < U.ph7.x) { sum += shape(sqrt(r2) * U.ph1.y); }
+  }
+  F[U.fo.y + i] = U.ph1.w * sum * U.ph2.y + fill_all(xi).x;
 }
 
 // ------------------------------------------------------------------------------------------- rigid bodies

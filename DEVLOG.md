@@ -883,3 +883,42 @@ render looks and works like a real fish tank but in real time".
 - **Still fake:** short waves damp within about 0.5 s and the whole-tank slosh within about 2 s. The damping does
   not change with omega, XSPH, s_corr, iterations, substeps or resolution. Splashes make a mound and brief foam but
   almost no free droplets.
+
+## 2026-12-14: 3D tank slosh damping, root cause and fix (agent: 3D tank)
+
+- **Symptom:** after a nudge the fundamental slosh died with an amplitude e-fold of 2.0-2.3 s and a period of
+  1.22 s. Shallow-water theory for the 1.0 m x 0.258 m pool gives 1.38 s.
+- **Measured, not the cause:**
+  - the two-sided bulk constraint: one-sided gave 1.5-2.4 s;
+  - eps 0.005-0.05: about 2-3 s;
+  - the move and speed caps: never activated (0 in counters);
+  - XSPH 0: 1.8 s, the loss just moved into the projection;
+  - s_corr 0: 2.6 s;
+  - 12 iterations: 1.8 s;
+  - the heightfield blur: the fit uses particle positions, not the render.
+- **Root cause:** the hard glass clamp was load-bearing.
+  - The wall fill pushed a particle out with only its own lambda, so the wall layer sat on the clamp radius (0.5
+    spacing). That was about 16,000 clamp hits per substep, each an inelastic contact on all five walls.
+  - wallR 0.2 alone: 4.3 s. Clamp as a safety stop only (0.05 spacing, about 1 hit per substep): 5.9 s.
+- **Fixes in this change:**
+  - The clamp is a safety stop.
+  - XSPH 0.02 -> 0.005: the energy loss from XSPH fell from 163 to 35 uJ/kg/s.
+  - The wall-fill table is now summed on the exterior lattice. The old table was non-monotonic, but fixing it did
+    not change tau.
+  - The spray threshold uses a neighbour count that excludes self.
+  - Heightfield blur 0.9 -> 0.6 spacing.
+  - Splash constants are stronger, and droplets now leave and fall back (spray count up to 10).
+  - Diagnostics: `probeFrame` (energy per stage), `probeEnds` (end heights and mode-1 amplitude), `measureDensity`
+    (true compression after projection), and `counters` (attractive lambda, move cap, speed cap and clamp hits).
+- **Result at the defaults (PBF 3x4, 20K particles):**
+  - slosh e-fold 5.5 s, period 1.29 s;
+  - rest 2.4 mm/s;
+  - lower-half density 1.027, p99 1.042;
+  - mean height 254.32 mm held from 10 s to 60 s (no drift at 0.01 mm).
+- **Not reached: tau >= 10 s.**
+  - Pushing the wall fill with 2 x lambda (a mirrored lattice) gives period 1.38 s and tau 7.9 s (PBF), and 23 s with
+    the new DFSPH-style solver (`solver: "dfsph"`). But that push is not the transpose of the constraint gradient:
+    the water heats to 80-240 mm/s at rest. So it stays off (`wallMirror: 1`).
+  - Hypothesis for the remaining loss: Jacobi PBF's position projection is dissipative at this resolution
+    (about 17 particles over the depth). The next step is a symmetric wall term (boundary particles or a mirrored
+    pair force) inside DFSPH.

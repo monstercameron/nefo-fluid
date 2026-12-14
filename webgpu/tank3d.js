@@ -15,7 +15,6 @@ export const TANK = {
   gravel: 0.04,   // gravel bed, m
   trim: 0.024,    // black top / base frame height, m
 };
-const H_SPACINGS = 2.1;   // kernel support h in particle spacings (~38 neighbours)
 const SKIN = 0.4;         // neighbour skin in spacings: search radius h + skin
 const CAP = 128;          // neighbour list capacity (overflow is counted and shown)
 const FILL_N = 256;       // fill table entries over [0, h]
@@ -26,18 +25,32 @@ const EX = { KE: 0, MY: 1, VMAX: 2, DENS: 3, SPRAY: 4, OVER: 5, MAXNB: 6, SKIN: 
   HRMS: 11, HMIN: 12, HMAX: 13, HMEAN: 14, FOAM: 15, POKE: 16, HSLOPE: 25 };
 
 export const DEFAULTS = {
+  solver: "pbf",       // "pbf" (position based) or "dfsph" (divergence-free SPH on velocities, warm-started)
   substeps: 3, iterations: 4,
+  divIterations: 2,    // DFSPH: divergence-solve iterations per substep (density solve: iterations)
+  dfOmega: 0.5,        // DFSPH Jacobi relaxation
+  dfGamma: 0.7,        // DFSPH warm start: fraction of the previous substep's pressure applied first
+  dfDivDens: 0.95,     // DFSPH: the divergence solve acts on particles at least this dense (not the free surface)
+  hSpacings: 2.1,      // kernel support h in particle spacings (fixed when the simulation is built)
   omega: 0.7,          // Jacobi under-relaxation
   relaxation: 0.05,    // eps as a fraction of an interior particle's sum |grad C|^2
   scorr: 0.05, scorrDq: 0.2,   // artificial pressure k (interior-lambda units) and dq / h
-  xsph: 0.02,          // XSPH c
+  xsph: 0.005,         // XSPH c (measured optimum: 0.02 doubled the slosh loss, 0 moved it into the projection)
   maxMove: 0.25,       // per-iteration move cap, spacings
   maxSpeed: 6.0,       // m/s
   gravity: 9.81,
   foamV0: 0.55, foamV1: 1.3, foamTau: 0.3,   // foam: speed ramp (m/s) and decay time (s)
   linDrag: 1.2, angDrag: 2.5,                // extra drag on wet bodies (1/s)
-  bilateral: 0.92,     // density ratio above which the constraint is two-sided (2 = always one-sided)
-  bulkDens: 0.33,      // density ratio (incl. glass fill) below which a particle is spray, drawn as a droplet
+  blur: 0.6,           // heightfield Gaussian sigma, spacings
+  bilateral: 2,        // density ratio above which the constraint is two-sided (2 = never: one-sided everywhere)
+  wallMirror: 1,       // the wall fill pushes with this multiple of the particle's lambda (1 = J^T, conservative;
+                       // 2 balances a mirrored lattice but is non-symmetric and heats the water)
+  wallR: 0.05,         // hard glass clamp, spacings: a safety stop only. At 0.5 (the rest layer) it carried the
+                       // wall load and made every wall particle an inelastic contact: the main slosh damping
+  jitter: 0.01,        // random offset of the starting lattice, spacings
+  bulkDens: 0.33,      // neighbours within h (self excluded, glass fill counted) over the interior count, below
+                       // which a particle is spray, drawn as a droplet
+  wallFill: "exterior", // wall-fill table: "exterior" (missing lattice summed directly) or "lattice" (original)
 };
 
 const shape = (q) => (q >= 1 ? 0 : (1 - q) ** 4 * (1 + 4 * q));
@@ -57,20 +70,40 @@ export function lattice(n) {
   return best;
 }
 
-// lattice sums: rest density (shape units), interior sum |grad|^2, neighbours within the search radius, fill table
-function latticeSums(s, h, rs) {
+// lattice sums: rest density (shape units), interior sum |grad|^2, neighbours within the search radius and within h,
+// and the wall-fill table
+function latticeSums(s, h, rs, wallFill) {
   const reach = Math.ceil(rs / s) + 1;
-  let S0 = 0, g2 = 0, nint = 0;
+  let S0 = 0, g2 = 0, nint = 0, nh = 0;
   for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) for (let c = -reach; c <= reach; c++) {
     const r = Math.hypot(a, b, c) * s;
     S0 += shape(r / h);
-    if (r > 0 && r < h) { const g = (1 - r / h) ** 3 * r; g2 += g * g; }
+    if (r > 0 && r < h) { const g = (1 - r / h) ** 3 * r; g2 += g * g; nh++; }
     if (r > 0 && r < rs) nint++;
   }
-  // fill(d): kernel mass missing beyond a plane at distance d, from the half lattice whose layers sit at s/2 + k s
+  // fill(d): kernel mass missing beyond a plane at distance d. "exterior" (default) sums the missing lattice directly,
+  // layers at d + (k + 1/2) s behind the glass: smooth and monotone in d. "lattice" is the original form, one minus
+  // the shifted interior half lattice, which is non-monotone (kept only for the A/B test).
   const tab = new Float32Array(2 * FILL_N);
   const rh = Math.ceil(h / s) + 1;
-  for (let k = 0; k < FILL_N; k++) {
+  for (let k = 0; wallFill === "exterior" && k < FILL_N; k++) {
+    const d = (k / (FILL_N - 1)) * h;
+    let sum = 0, dsum = 0;
+    for (let kk = 0; ; kk++) {
+      const y = d + (kk + 0.5) * s;
+      if (y >= h) break;
+      for (let a = -rh; a <= rh; a++) for (let b = -rh; b <= rh; b++) {
+        const r = Math.hypot(a * s, b * s, y);
+        const q = r / h;
+        if (q >= 1) continue;
+        sum += shape(q);
+        dsum += (dshape(q) * (y / r)) / h;
+      }
+    }
+    tab[2 * k] = sum / S0;
+    tab[2 * k + 1] = dsum / S0;
+  }
+  for (let k = 0; wallFill !== "exterior" && k < FILL_N; k++) {
     const d = (k / (FILL_N - 1)) * h;
     let sum = 0, dsum = 0;
     for (let kk = 0; ; kk++) {
@@ -88,7 +121,7 @@ function latticeSums(s, h, rs) {
     tab[2 * k + 1] = -dsum / S0;
   }
   tab[2 * (FILL_N - 1)] = 0; tab[2 * (FILL_N - 1) + 1] = 0;
-  return { S0, g2, nint, tab };
+  return { S0, g2, nint, nh, tab };
 }
 
 // ------------------------------------------------------------------------------------------- simulation
@@ -99,9 +132,9 @@ export class Sim {
     this.opts = { ...DEFAULTS, ...opts };
     const L = (this.L = lattice(nTarget));
     const s = (this.s = L.s), n = (this.n = L.n);
-    const h = (this.h = H_SPACINGS * s);
+    const h = (this.h = this.opts.hSpacings * s);
     const rs = (this.rs = h + SKIN * s);
-    const sums = (this.sums = latticeSums(s, h, rs));
+    const sums = (this.sums = latticeSums(s, h, rs, this.opts.wallFill));
     this.sigma = 21 / (2 * Math.PI * h ** 3);
     this.rho0 = this.sigma * sums.S0;
     this.mass = 1000 / this.rho0;
@@ -123,11 +156,11 @@ export class Sim {
     this.iWords = take(io, [["cellof", n], ["rank", n], ["nbcnt", n], ["nb", CAP * n], ["gstart", this.cells],
       ["gbsum", 4096], ["step", 4]]);
     this.fWords = take(fo, [["lambda", n], ["dens", n], ["part", 6 * this.pwg], ["ex", EXN], ["fill", 2 * FILL_N],
-      ["bodies", NBODY * BSTRIDE], ["bulk", n]]);
+      ["bodies", NBODY * BSTRIDE], ["bulk", n], ["kap", n]]);
     this.aWords = this.cells + 16 + 6 * NBODY;
     const d = device, ST = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
     const buf = (size, usage = ST) => d.createBuffer({ size: Math.max(256, Math.ceil(size / 256) * 256), usage });
-    this.ubuf = buf(4 * 68, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    this.ubuf = buf(4 * 72, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     this.bufs = { PS: buf(8 * 16 * n), I: buf(4 * this.iWords), A: buf(4 * this.aWords), F: buf(4 * this.fWords),
       HFA: buf(4 * 2 * this.nxz), HF: buf(16 * 5 * this.nxz) };
     const C = GPUShaderStage.COMPUTE;
@@ -150,7 +183,8 @@ export class Sim {
     const o = this.opts, s = this.s, h = this.h, n = this.n;
     const dt = 1 / (60 * o.substeps);
     this.dt = dt;
-    const u = new Uint32Array(68), f = new Float32Array(u.buffer);
+    const u = new Uint32Array(72), f = new Float32Array(u.buffer);
+    const df = o.solver === "dfsph";
     const io = this.io, fo = this.fo;
     const nint = this.sums.nint;
     this.bulkThr = o.bulkDens;
@@ -159,16 +193,16 @@ export class Sim {
       fo.lambda, fo.dens, fo.part, fo.ex, fo.fill, fo.bodies, FILL_N, fo.bulk]);
     f.set([this.gcell, dt, 1 / dt, o.gravity,
       h, 1 / h, this.rs * this.rs, this.sigma,
-      this.gradC, 1 / this.rho0, o.relaxation * this.norm2, o.omega,
-      TANK.W, TANK.D, 0.5 * s, this.mass,
+      this.gradC, 1 / this.rho0, o.relaxation * this.norm2, df ? o.dfOmega : o.omega,
+      TANK.W, TANK.D, o.wallR * s, this.mass,
       o.xsph, o.maxMove * s, o.maxSpeed, o.scorr / this.norm2,
       1 / shape(o.scorrDq), s, 1 / n, (0.5 * SKIN * s) ** 2,
       o.foamV0, 1 / (o.foamV1 - o.foamV0), Math.exp(-dt / o.foamTau), this.bulkThr,
       h * h, TANK.H0 / 2, o.linDrag, o.angDrag], 24);
     const cx = TANK.W / HF_NX, cz = TANK.D / HF_NZ;
-    const sigmaCells = (0.9 * s) / cx;
-    u.set([HF_NX, HF_NZ, Math.ceil(2.5 * sigmaCells), 0], 56);
-    f.set([cx, cz, 0.95 * s, sigmaCells, GRID_TOP, 1 / 1.33, 5.0, o.bilateral], 60);
+    const sigmaCells = (o.blur * s) / cx;
+    u.set([HF_NX, HF_NZ, Math.ceil(2.5 * sigmaCells), fo.kap], 56);
+    f.set([cx, cz, 0.95 * s, sigmaCells, GRID_TOP, 1 / 1.33, 5.0, o.bilateral, o.dfGamma, o.dfDivDens, 1 / this.sums.nh, o.wallMirror], 60);
     this.device.queue.writeBuffer(this.ubuf, 0, u);
   }
 
@@ -182,13 +216,17 @@ export class Sim {
       stats_part: "k_stats_part", stats_total: "k_stats_total", hf_clear: "k_hf_clear", hf_splat: "k_hf_splat",
       hf_bx: "k_hf_blur_x", hf_bz: "k_hf_blur_z", hf_grad: "k_hf_grad", hf_caustic: "k_hf_caustic",
       hf_stats: "k_hf_stats" };
-    for (const c of [2, 3]) Object.assign(list, { [`lambda${c}`]: ["k_lambda", c], [`delta${c}`]: ["k_delta", c],
-      [`velocity${c}`]: ["k_velocity", c] });
+    for (const c of [2, 3]) Object.assign(list, { [`lambda${c}`]: ["k_lambda", { CUR: c }],
+      [`delta${c}`]: ["k_delta", { CUR: c }], [`velocity${c}`]: ["k_velocity", { CUR: c }] });
+    Object.assign(list, { df_begin: "k_df_begin", df_prepare: "k_df_prepare", df_gravity: "k_df_gravity",
+      df_move: "k_df_move", measure_dens: "k_measure_dens" });
+    for (const m of [0, 1]) Object.assign(list, { [`df_warm${m}`]: ["k_df_warm", { MODE: m }],
+      [`df_rate${m}`]: ["k_df_rate", { MODE: m }], [`df_apply${m}`]: ["k_df_apply", { MODE: m }] });
     this.pipelines = {};
     await Promise.all(Object.entries(list).map(([key, e]) => {
-      const [entryPoint, cur] = Array.isArray(e) ? e : [e, null];
+      const [entryPoint, constants] = Array.isArray(e) ? e : [e, {}];
       return this.device.createComputePipelineAsync({ layout: this.layout,
-        compute: { module: this.module, entryPoint, constants: cur === null ? {} : { CUR: cur } } })
+        compute: { module: this.module, entryPoint, constants } })
         .then((p) => { this.pipelines[key] = p; });
     }));
     return this;
@@ -199,7 +237,17 @@ export class Sim {
     const pw = this.pwg, o = this.opts, cells = this.cells, m = cdiv(this.nxz, 256);
     const ops = [];
     if (this.pokeFrames > 0) { ops.push(["poke", pw]); this.pokeFrames--; }
-    for (let k = 0; k < o.substeps; k++) {
+    for (let k = 0; k < o.substeps && o.solver === "dfsph"; k++) {
+      ops.push(["bpredict", 1], ["clear", cdiv(cells, 256)], ["df_begin", pw], ["scan", cdiv(cells, 4096)], ["top", 1],
+        ["scatter", pw], ["unscratch", pw], ["neighbours", pw], ["df_prepare", pw]);
+      for (const [m, iters] of [[1, o.divIterations], [0, o.iterations]]) {
+        if (m === 0) ops.push(["df_gravity", pw]);
+        ops.push([`df_warm${m}`, pw], [`df_apply${m}`, pw]);
+        for (let it = 0; it < iters; it++) ops.push([`df_rate${m}`, pw], [`df_apply${m}`, pw]);
+      }
+      ops.push(["df_move", pw], ["viscous", pw], ["commit", pw], ["bresolve", 1]);
+    }
+    for (let k = 0; k < o.substeps && o.solver !== "dfsph"; k++) {
       ops.push(["bpredict", 1], ["clear", cdiv(cells, 256)], ["predict", pw], ["scan", cdiv(cells, 4096)], ["top", 1],
         ["scatter", pw], ["unscratch", pw], ["neighbours", pw]);
       let cur = 2;
@@ -221,18 +269,139 @@ export class Sim {
     pass.end();
   }
 
+  // Diagnostics (console / tests only, never per frame): read back the particle buffer after every stage of one frame
+  // and return the energy per unit mass, E = sum(|u|^2 / 2 + g y), at each stage. In-flight stages use the velocity
+  // the solver would commit if it stopped there, u = (x* - x) / dt with y = x*.y; committed stages use v and x.
+  async probeFrame() {
+    const n = this.n, d = this.device, bytes = 128 * n, dt = this.dt, g = this.opts.gravity;
+    const snaps = [], enc = d.createCommandEncoder();
+    const take = (label, mode, seg) => {
+      const b = d.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      enc.copyBufferToBuffer(this.bufs.PS, 0, b, 0, bytes);
+      snaps.push({ label, mode, seg, b });
+    };
+    take("start", "state", 1);
+    let sub = 0, it = 0;
+    for (const [key, groups] of this.plan()) {
+      const pass = enc.beginComputePass();
+      pass.setBindGroup(0, this.bindGroup);
+      pass.setPipeline(this.pipelines[key]);
+      pass.dispatchWorkgroups(groups);
+      pass.end();
+      if (key === "predict") { take(`s${sub} predict (+gravity, speed cap, glass)`, "flight", 2); it = 0; }
+      else if (key.startsWith("delta")) { const cur = +key.slice(5); take(`s${sub} iteration ${it++}`, "flight", 5 - cur); }
+      else if (key.startsWith("velocity")) take(`s${sub} velocity update`, "state", 1);
+      else if (key === "viscous") take(`s${sub} XSPH`, "state", 7);
+      else if (key === "commit") take(`s${sub} commit`, "state", 1);
+      else if (key.startsWith("df_apply")) take(`s${sub} ${key === "df_apply1" ? "divergence" : "density"} pass`, "state", 1);
+      else if (key === "df_gravity") take(`s${sub} gravity`, "state", 1);
+      else if (key === "df_move") take(`s${sub} move (+speed cap, glass)`, "state", 1);
+      else if (key === "bresolve") sub++;
+    }
+    d.queue.submit([enc.finish()]);
+    const rows = [];
+    let prev = null;
+    for (const sn of snaps) {
+      await sn.b.mapAsync(GPUMapMode.READ);
+      const a = new Float32Array(sn.b.getMappedRange());
+      let ke = 0, pe = 0;
+      for (let i = 0; i < n; i++) {
+        const x = 4 * i, o = 4 * (sn.seg * n + i);
+        let ux, uy, uz, y;
+        if (sn.mode === "flight") {
+          ux = (a[o] - a[x]) / dt; uy = (a[o + 1] - a[x + 1]) / dt; uz = (a[o + 2] - a[x + 2]) / dt; y = a[o + 1];
+        } else { ux = a[o]; uy = a[o + 1]; uz = a[o + 2]; y = a[x + 1]; }
+        ke += 0.5 * (ux * ux + uy * uy + uz * uz);
+        pe += g * y;
+      }
+      sn.b.unmap();
+      sn.b.destroy();
+      const row = { stage: sn.label, ke: ke / n, pe: pe / n, e: (ke + pe) / n };
+      row.dE = prev ? row.e - prev.e : 0;
+      rows.push(row);
+      prev = row;
+    }
+    return rows;
+  }
+
+  // Diagnostics: true compression of the committed positions (density ratio incl. glass fill): mean over the lower
+  // half of the water and the 99th percentile of all particles
+  async measureDensity() {
+    const n = this.n, d = this.device;
+    const b = d.createBuffer({ size: 4 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const bx = d.createBuffer({ size: 16 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = d.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    pass.setBindGroup(0, this.bindGroup);
+    pass.setPipeline(this.pipelines.measure_dens);
+    pass.dispatchWorkgroups(this.pwg);
+    pass.end();
+    enc.copyBufferToBuffer(this.bufs.F, 4 * this.fo.dens, b, 0, 4 * n);
+    enc.copyBufferToBuffer(this.bufs.PS, 0, bx, 0, 16 * n);
+    d.queue.submit([enc.finish()]);
+    await Promise.all([b.mapAsync(GPUMapMode.READ), bx.mapAsync(GPUMapMode.READ)]);
+    const rho = new Float32Array(b.getMappedRange()).slice(), x = new Float32Array(bx.getMappedRange());
+    const half = (this.L.ny * this.s) / 2;
+    let sum = 0, cnt = 0;
+    for (let i = 0; i < n; i++) if (x[4 * i + 1] < half) { sum += rho[i]; cnt++; }
+    b.unmap(); bx.unmap(); b.destroy(); bx.destroy();
+    const sorted = rho.sort();
+    return { meanLower: sum / cnt, p99: sorted[Math.floor(0.99 * n)], max: sorted[n - 1] };
+  }
+
+  // Diagnostics: the solver-limit counters (attractive lambdas, move caps, speed caps, hard glass clamps) since the
+  // last call, cleared
+  async counters() {
+    const d = this.device, base = 4 * (this.cells + 4);
+    const b = d.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = d.createCommandEncoder();
+    enc.copyBufferToBuffer(this.bufs.A, base, b, 0, 16);
+    d.queue.submit([enc.finish()]);
+    d.queue.writeBuffer(this.bufs.A, base, new Int32Array(4));
+    await b.mapAsync(GPUMapMode.READ);
+    const [attract, moveCap, speedCap, clamp] = new Int32Array(b.getMappedRange().slice(0));
+    b.unmap(); b.destroy();
+    return { attract, moveCap, speedCap, clamp };
+  }
+
+  // Diagnostics: the particle surface height at both ends (x < 6 cm and x > W - 6 cm), from twice the mean particle
+  // height of each end column; the first slosh mode's end amplitude from the centre of mass, a = -dx_cm pi^2 H / (2 W)
+  // (surface a cos(pi x / W) over depth H); and the mean energy per unit mass
+  async probeEnds() {
+    const n = this.n, d = this.device, g = this.opts.gravity;
+    const b = d.createBuffer({ size: 32 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = d.createCommandEncoder();
+    enc.copyBufferToBuffer(this.bufs.PS, 0, b, 0, 32 * n);
+    d.queue.submit([enc.finish()]);
+    await b.mapAsync(GPUMapMode.READ);
+    const a = new Float32Array(b.getMappedRange());
+    let l = 0, nl = 0, r = 0, nr = 0, e = 0, xs = 0;
+    for (let i = 0; i < n; i++) {
+      const x = a[4 * i], y = a[4 * i + 1], o = 4 * (n + i);
+      xs += x;
+      if (x < 0.06) { l += y; nl++; } else if (x > TANK.W - 0.06) { r += y; nr++; }
+      e += 0.5 * (a[o] ** 2 + a[o + 1] ** 2 + a[o + 2] ** 2) + g * y;
+    }
+    b.unmap();
+    b.destroy();
+    const depth = this.L.ny * this.s;
+    return { left: (2 * l) / nl, right: (2 * r) / nr, e: e / n,
+      mode1: (-(xs / n - TANK.W / 2) * Math.PI ** 2 * depth) / (2 * TANK.W) };
+  }
+
   // the rest lattice (tiny jitter), zero velocity, no bodies, counters cleared
   reset() {
     const { nx, ny, nz, n, s } = this.L;
     const sx = TANK.W / nx, sz = TANK.D / nz;
-    const x = new Float32Array(4 * n), z = new Float32Array(4 * n);
+    const x = new Float32Array(4 * n), z = new Float32Array(28 * n);
     let seed = 12345;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 - 0.5; };
     let i = 0;
     for (let c = 0; c < nz; c++) for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
-      x[4 * i] = (a + 0.5) * sx + 0.01 * s * rnd();
-      x[4 * i + 1] = (b + 0.5) * s + 0.01 * s * rnd();
-      x[4 * i + 2] = (c + 0.5) * sz + 0.01 * s * rnd();
+      const j = this.opts.jitter * s;
+      x[4 * i] = (a + 0.5) * sx + j * rnd();
+      x[4 * i + 1] = (b + 0.5) * s + j * rnd();
+      x[4 * i + 2] = (c + 0.5) * sz + j * rnd();
       i++;
     }
     const q = this.device.queue, ps = this.bufs.PS;
@@ -517,7 +686,11 @@ async function main() {
   function readOpts() {
     const o = {};
     for (const k of ["substeps", "iterations"]) if (params.has(k)) o[k] = +params.get(k);
-    for (const k of ["omega", "xsph", "scorr", "relaxation"]) if (params.has(k)) o[k] = +params.get(k);
+    for (const k of ["omega", "xsph", "scorr", "relaxation", "bilateral", "maxMove", "blur", "hSpacings",
+      "divIterations", "dfOmega", "dfGamma", "dfDivDens"]) {
+      if (params.has(k)) o[k] = +params.get(k);
+    }
+    for (const k of ["solver", "wallFill"]) if (params.has(k)) o[k] = params.get(k);
     return o;
   }
 
@@ -568,7 +741,7 @@ async function main() {
     act(kind, x, z) {
       const y = surfaceY();
       if (kind === "poke") sim.poke([x, y, z], 0.045, [0, -1, 0], 0.35, 0.0, 5);   // a fingertip pressed ~1 cm in
-      else if (kind === "splash") sim.poke([x, y - 0.035, z], 0.085, [0, -1, 0], 0.4, 2.2, 3);   // a hand slapped in: water thrown up and out
+      else if (kind === "splash") sim.poke([x, y - 0.02, z], 0.08, [0, -1, 0], 0.3, 3.2, 3);   // a hand slapped in: water thrown up and out
       else sim.drop(kind, x, y + 0.13, z);
     },
     stats: () => latest,
