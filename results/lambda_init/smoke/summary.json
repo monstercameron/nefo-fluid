@@ -1,0 +1,142 @@
+{
+ "args": {
+  "steps": 200,
+  "count_min": 900,
+  "count_max": 1800,
+  "scenes": "pool,dambreak,u_tube,wave_tank,pipe,hourglass,random",
+  "per_scene": 12,
+  "eval_per_scene": 2,
+  "bank_seconds": 3.0,
+  "gamma": 0.5,
+  "polish": 1,
+  "unroll": 4,
+  "width": 24,
+  "lr": 0.001,
+  "alpha": 0.5,
+  "beta": 0.1,
+  "kappa": 1.0,
+  "seed": 7,
+  "rollout_check": 4.0,
+  "rollout_count": 1800,
+  "output": "../results/lambda_init/smoke"
+ },
+ "out_scale": 0.028340931981801987,
+ "eval_before": {
+  "cold 4x2 (net off, no warm start)": {
+   "loss": 7.406516449792044,
+   "C": 2.8956842507634843,
+   "div": 3.2520520269338573,
+   "teach": 27.524607726505824,
+   "compl": 0.13234520350982035
+  },
+  "warm 0.5 + 4x1 (deterministic control)": {
+   "loss": 15.21387701375144,
+   "C": 4.858663882528033,
+   "div": 9.854245696749006,
+   "teach": 45.283104351588655,
+   "compl": 0.8997800073453358
+  },
+  "warm 0.5 + 4x2 (matched-cost control)": {
+   "loss": 5.363632321357727,
+   "C": 1.7321378333227975,
+   "div": 3.2183855936028913,
+   "teach": 18.156088420322963,
+   "compl": 0.20669281449435012
+  },
+  "learned + 4x1": {
+   "loss": 15.21387701375144,
+   "C": 4.858663882528033,
+   "div": 9.854245696749006,
+   "teach": 45.283104351588655,
+   "compl": 0.8997800073453358
+  }
+ },
+ "eval_after": {
+  "cold 4x2 (net off, no warm start)": {
+   "loss": 7.406516449792044,
+   "C": 2.8956842507634843,
+   "div": 3.2520520269338573,
+   "teach": 27.524607726505824,
+   "compl": 0.13234520350982035
+  },
+  "warm 0.5 + 4x1 (deterministic control)": {
+   "loss": 15.21387701375144,
+   "C": 4.858663882528033,
+   "div": 9.854245696749006,
+   "teach": 45.283104351588655,
+   "compl": 0.8997800073453358
+  },
+  "warm 0.5 + 4x2 (matched-cost control)": {
+   "loss": 5.363632321357727,
+   "C": 1.7321378333227975,
+   "div": 3.2183855936028913,
+   "teach": 18.156088420322963,
+   "compl": 0.20669281449435012
+  },
+  "learned + 4x1": {
+   "loss": 4.509603892053876,
+   "C": 1.0776297716157777,
+   "div": 3.1484103511486734,
+   "teach": 14.836172836167473,
+   "compl": 0.37415172771683763
+  }
+ },
+ "rollout_check": [
+  {
+   "scene": "pool",
+   "n": 1819,
+   "C_plus_mean": 0.015048787253908813,
+   "pool_rms_mm_s": 12.81746457940466,
+   "arm": "cold 4x2 (net off, no warm start)"
+  },
+  {
+   "scene": "pool",
+   "n": 1819,
+   "C_plus_mean": 0.018821852367060878,
+   "pool_rms_mm_s": 532.8030054956181,
+   "arm": "warm 0.5 + 4x1 (deterministic control)"
+  },
+  {
+   "scene": "pool",
+   "n": 1819,
+   "C_plus_mean": 0.007594366550135115,
+   "pool_rms_mm_s": 7.862959341368526,
+   "arm": "warm 0.5 + 4x2 (matched-cost control)"
+  },
+  {
+   "scene": "pool",
+   "n": 1819,
+   "C_plus_mean": 0.0015070794556474236,
+   "pool_rms_mm_s": 75.32131212125475,
+   "arm": "learned + 4x1"
+  },
+  {
+   "scene": "wave_tank",
+   "n": 1840,
+   "C_plus_mean": 0.01948396279476583,
+   "wave_amp_mm": 67.2701423663286,
+   "arm": "cold 4x2 (net off, no warm start)"
+  },
+  {
+   "scene": "wave_tank",
+   "n": 1840,
+   "C_plus_mean": 0.02374607549669842,
+   "wave_amp_mm": 62.0288656526351,
+   "arm": "warm 0.5 + 4x1 (deterministic control)"
+  },
+  {
+   "scene": "wave_tank",
+   "n": 1840,
+   "C_plus_mean": 0.00986053329737236,
+   "wave_amp_mm": 65.43204454578363,
+   "arm": "warm 0.5 + 4x2 (matched-cost control)"
+  },
+  {
+   "scene": "wave_tank",
+   "n": 1840,
+   "C_plus_mean": 0.0034610618507334343,
+   "wave_amp_mm": 66.82490832701558,
+   "arm": "learned + 4x1"
+  }
+ ]
+}
