@@ -16,7 +16,7 @@ particle fluid. It contains:
 - a cloud training fleet;
 - a full, append-only research log.
 
-> **Paper (working draft):** [`docs/index.html`](docs/index.html), published with GitHub Pages from `docs/`.
+> **Paper (working draft), read online:** **https://monstercameron.github.io/nefo-fluid/** (source: [`docs/index.html`](docs/index.html), GitHub Pages from `docs/`).
 > **Raw history:** [`DEVLOG.md`](DEVLOG.md). **Reproducible tables:** [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ## North star
