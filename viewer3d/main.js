@@ -1562,7 +1562,7 @@ function fillStatic(msg) {
   options($('particles'), msg.counts.map((c) => [c, c.toLocaleString()]));
 }
 
-const STEPPER_NAMES = { engine: 'PTX engine', torch: 'PyTorch', reference: 'exact reference (recorded playback)' };
+const STEPPER_NAMES = { engine: 'PTX engine', torch: 'PyTorch', reference: 'exact reference (recorded playback)', pbf: 'classical PBF' };
 const checkpointInfo = (path) => catalog.flatMap((r) => r.checkpoints).find((c) => c.path === path);
 
 function checkpointSelect(value) {

@@ -6,6 +6,10 @@ One port (8796) serves the page (index.html, main.js) and the socket (/ws).
     engine's shape (engine.supports: depth 1, weighted, 1-4 nested coarse levels, 1-2 rounds, width 16-128 in
     steps of 16); otherwise it falls back to
   - "torch": the PyTorch learned stepper (sim/sweep.py make_stepper), the slow path;
+  - "pbf": classical Position Based Fluids (engine/pbf.py PBFEngine, CUDA kernels engine/pbf.cu, one CUDA graph per
+    frame of 4 substeps x 6 iterations): real water behaviour in real time, no checkpoint (the slot's checkpoint and K
+    are ignored). Supports the scenario obstacles (moving paddle: a pose per substep), materials (buoyancy, viscosity),
+    drain recycling, pokes and dropped objects;
   - "reference": PLAYBACK of a recorded exact solve of the same implicit-Euler energy (sim/exact.py exact_solve,
     preconditioned L-BFGS to convergence, recorded by sim/ref_cache.py on the fleet into reference-cache/). Visual
     reference only; it loops and ignores pokes. Too slow to run live (minutes per step).
@@ -66,6 +70,13 @@ except Exception as error:  # engine unavailable: every checkpoint runs on the P
     FluidEngine = None
     ENGINE_IMPORT_ERROR = repr(error)
 
+try:
+    from pbf import PBFEngine  # noqa: E402
+    PBF_IMPORT_ERROR = None
+except Exception as error:  # classical PBF unavailable: the "pbf" stepper reports it
+    PBFEngine = None
+    PBF_IMPORT_ERROR = repr(error)
+
 from websockets.asyncio.server import serve  # noqa: E402
 from websockets.datastructures import Headers  # noqa: E402
 from websockets.http11 import Response  # noqa: E402
@@ -86,7 +97,7 @@ CHECKPOINT_GLOBS = ("runs/*/weights*.pt", "runs/fleet/*/weights*.pt", "runs/*-in
 SCENE_KINDS = ("dambreak", "drop", "double")
 COUNTS = (1800, 5000, 10000, 20000)
 ITERATIONS = (3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50)   # learned iterations per 60 Hz step (UI choices)
-STEPPERS = ("engine", "torch", "reference")
+STEPPERS = ("engine", "torch", "reference", "pbf")
 SPIN_START = ("ball", "log")         # round objects start at a random angle (their texture shows the spin)
 
 DEVICE = torch.device("cuda")
@@ -289,8 +300,9 @@ class Runner(threading.Thread):
         self.spec = None             # this tank's {stepper, checkpoint, K}; None = inactive
         self.scene = None
         self.scene_key = None
-        self.mode = None             # "engine" | "torch" | "reference"
+        self.mode = None             # "engine" | "torch" | "reference" | "pbf"
         self.engine = None
+        self.pbf = None              # PBFEngine (mode "pbf") for the current scene
         self.engine_checkpoint = None
         self.network = None
         self.network_checkpoint = None
@@ -418,6 +430,7 @@ class Runner(threading.Thread):
 
     def release_engine(self):
         self.engine, self.engine_checkpoint = None, None
+        self.pbf = None
         torch.cuda.empty_cache()
 
     def release(self):
@@ -433,6 +446,12 @@ class Runner(threading.Thread):
             self.mode = "reference"
             self.load_playback()
             state = None
+        elif spec["stepper"] == "pbf":
+            if PBFEngine is None:
+                raise RuntimeError(f"classical PBF unavailable: {PBF_IMPORT_ERROR}")
+            if self.pbf is None:
+                self.pbf = PBFEngine(self.scene, hz=HZ)
+            self.mode = "pbf"
         else:
             checkpoint = load_checkpoint(spec["checkpoint"])
             config = checkpoint["config"]
@@ -504,6 +523,8 @@ class Runner(threading.Thread):
             return None
         if self.mode == "engine":
             return self.engine.state()
+        if self.mode == "pbf":
+            return self.pbf.state()
         ep = self.ep
         return {"x": ep.x.clone(), "v": ep.v.clone(), "previous_v": ep.previous_v.clone(),
                 "last_gradient": ep.history.last_gradient.clone(), "last_update": ep.history.last_update.clone(),
@@ -513,6 +534,9 @@ class Runner(threading.Thread):
         if self.mode == "engine":
             self.engine.load_state(s["x"], s["v"], s["previous_v"], s.get("last_gradient"), s.get("last_update"),
                                    s.get("log_scale"))
+            return
+        if self.mode == "pbf":
+            self.pbf.load_state(s["x"], s["v"])
             return
         ep = self.ep
         ep.x, ep.v, ep.previous_v = s["x"].clone(), s["v"].clone(), s["previous_v"].clone()
@@ -524,6 +548,14 @@ class Runner(threading.Thread):
         ep.prepare_step()
 
     # ------------------------------------------------------------------ stepping
+
+    def live_buffers(self):
+        """(x, v) state tensors of the live stepper, in its own particle order (edited in place between steps)."""
+        if self.mode == "engine":
+            return self.engine.buffers["x"], self.engine.buffers["v"]
+        if self.mode == "pbf":
+            return self.pbf.buffers["x"], self.pbf.buffers["v"]
+        return self.ep.x, self.ep.v
 
     def mechanical_energy(self):
         """Mean mechanical energy per particle, |v|^2/2 + g y (J/kg), of the current state (energy_bench.mechanical)."""
@@ -546,7 +578,9 @@ class Runner(threading.Thread):
             self.ep.prepare_step()   # the torch path builds the next inertial target in finish_step
 
     def step(self):
-        """One 60 Hz step; returns its GPU/wall ms (None for an untimed graph capture)."""
+        """One 60 Hz step; returns its GPU/wall ms (None for an untimed graph capture). The slot's "limit" / "damp"
+        options apply to the learned steppers only (classical PBF needs neither, and the limiter would remove the
+        paddle's work)."""
         if self.mode in ("engine", "torch") and (self.spec.get("limit") or self.spec.get("damp", 1.0) != 1.0):
             start_energy = self.mechanical_energy()
             ms = self.fluid_step()
@@ -554,7 +588,38 @@ class Runner(threading.Thread):
             return ms
         return self.fluid_step()
 
+    def pbf_step(self):
+        """One classical PBF frame (one CUDA graph): moving obstacles get their pose at the end of every substep, then
+        drain -> inlet recycling (the scenarios hooks serve the learned steppers)."""
+        scenario, recycler = scenarios.viewer_state(self, HZ)
+        e = self.pbf
+        if scenario is not None and scenario.moving:
+            e.set_obstacles([scenario.obstacles_at((self.frame + (k + 1) / e.substeps) / HZ) for k in range(e.substeps)])
+        if e.graph is None:
+            with CAPTURE_LOCK:        # first frame: eager warm-up + graph capture + replay (not timed)
+                e.step()
+                torch.cuda.synchronize()
+            ms = None
+        else:
+            if self.events is None:
+                self.events = (torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
+            start, end = self.events
+            start.record()
+            e.step()
+            end.record()
+            end.synchronize()
+            ms = start.elapsed_time(end)
+        if recycler is not None:   # in a random order: Recycler drains the first particles it finds, and the PBF slots
+            b = e.buffers           # are in cell order (bottom row left to right), which would empty the left pool first
+            order = torch.randperm(e.n, device=DEVICE)
+            x, v, pv = b["x"][order], b["v"][order], b["pv"][order]
+            if recycler.apply(x, v, pv):
+                b["x"][order], b["v"][order] = x, v
+        return ms
+
     def fluid_step(self):
+        if self.mode == "pbf":
+            return self.pbf_step()
         k = self.spec["K"]
         jacobi = self.spec.get("J") or scenarios.viewer_jacobi(self, HZ)   # slot "J" (state.json), else the scenario's Jacobi finish
         if self.mode == "engine" and (k if not jacobi else (k, jacobi)) not in self.engine.graphs:
@@ -587,6 +652,9 @@ class Runner(threading.Thread):
             dv = poke_velocity(b["x"], poke)
             b["v"].add_(dv)
             b["pv"].add_(dv)
+        elif self.mode == "pbf":
+            b = self.pbf.buffers
+            b["v"].add_(poke_velocity(b["x"], poke))
         else:
             dv = poke_velocity(self.ep.x, poke)
             self.ep.v = self.ep.v + dv
@@ -603,7 +671,7 @@ class Runner(threading.Thread):
         width, s = self.scene.tank_width, self.scene.spacing
         bound = OBJECT_SHAPES[kind]["bound"]
         x = float(np.clip(float(spec.get("x", width / 2)), bound, width - bound))
-        positions = self.engine.buffers["x"] if self.mode == "engine" else self.ep.x
+        positions = self.live_buffers()[0]
         near = (positions[:, 0] - x).abs() < bound + s
         top = float(torch.where(near, positions[:, 1], 0.0).max())
         y = float(np.clip(max(float(spec.get("y", DROP_TOP)), top + bound + s), bound, DROP_TOP))
@@ -612,13 +680,13 @@ class Runner(threading.Thread):
 
     def step_objects(self):
         """Two-way coupling of the dropped objects with the fluid, after each fluid step (bodies2d)."""
-        if self.mode not in ("engine", "torch") or not len(self.bodies):
+        if self.mode not in ("engine", "torch", "pbf") or not len(self.bodies):
             return
         start = time.perf_counter()
         s, width = self.scene.spacing, self.scene.tank_width
         self.coupler = self.coupler or Coupler(CAPTURE_LOCK)
-        if self.mode == "engine":           # the engine's own buffers, in its permuted order (the pass is per particle)
-            b = self.engine.buffers
+        if self.mode in ("engine", "pbf"):  # the engine's own buffers, in its permuted order (the pass is per particle)
+            b = (self.engine if self.mode == "engine" else self.pbf).buffers
             x, v, pv = b["x"], b["v"], b["pv"]
         else:
             ep = self.ep
@@ -662,6 +730,12 @@ class Runner(threading.Thread):
             # compression: max(C, 0) at the last iteration's candidate (engine `pres`)
             c = torch.where(e._original_order(spray) > 0, -1.0, e._original_order(b["pres"]))
             packed = torch.cat((e.positions(), e.velocities(), c[:, None], isolated.expand(e.n)[:, None]), 1)
+        elif self.mode == "pbf":   # compression max(C, 0) at the last constraint iteration; spray flags from the frame
+            e = self.pbf
+            spray = e.spray()
+            c = torch.where(spray > 0, -1.0, e.compression())
+            isolated = spray.mean() if self.frame else torch.full((), float("nan"), device=DEVICE)
+            packed = torch.cat((e.positions(), e.velocities(), c[:, None], isolated.expand(e.n)[:, None]), 1)
         else:
             ep = self.ep
             spray = spray_mask(ep.x, ep.scene.spacing)
@@ -675,6 +749,9 @@ class Runner(threading.Thread):
             return "PTX engine (CUDA graph)"
         if self.mode == "torch":
             return "PyTorch stepper (slow path)"
+        if self.mode == "pbf":
+            e = self.pbf
+            return f"classical PBF ({e.substeps} substeps x {e.iterations} iterations, CUDA graph)"
         p = getattr(self, "playback", None)
         cost = f", recorded at {p['ms'] / 1000:.0f} s/step" if p else ""
         return f"EXACT REFERENCE (recorded playback{cost})"
@@ -699,6 +776,7 @@ class Runner(threading.Thread):
             "sim": self.slot, "n": int(len(x)), "frame": self.frame, "t": round(self.frame / HZ, 4),
             "mode": self.mode, "stepper": self.label(), "requested": spec["stepper"],
             "checkpoint": None if reference else spec["checkpoint"], "K": None if reference else spec["K"], "J": None if reference else spec.get("J", 0),
+            **({"checkpoint": self.label(), "K": None, "J": None} if self.mode == "pbf" else {}),   # the page's tank caption
             "limit": bool(spec.get("limit")), "damp": spec.get("damp", 1.0),
             "scene": self.shared["scene"], "tank_width": self.scene.tank_width, "spacing": self.scene.spacing,
             "hz": HZ, "paused": self.shared["paused"], "fast": self.shared["fast"], "rate": self.shared.get("rate", 1.0),
