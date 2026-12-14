@@ -1007,3 +1007,21 @@ Render (no change to the simulation):
 - An analytic glossy highlight of the light bar and the key light on the surface, a thin shelf light on the back
   panel (a horizontal edge for the grazing reflection), and a default camera pitch of 0.32 rad.
 - Options: `kernel` = "wendland" | "cubic" (URL `?kernel=cubic`).
+
+### Round 10 addendum: Astra's C2 prestress sweep (20K, CAP 128)
+
+Shear mode: stream function psi = sin(2 pi x / W) sin(pi z / D) (horizontal, no wall code), peak 15 mm/s, velocity
+projected onto the mode; G_eff = rho omega^2 / k^2 with k^2 = (2 pi / W)^2 + (pi / D)^2.
+
+| kernel, h | maxnb | rest mm/s | clamps/substep | slosh tau s | slosh T s | g(r) peak / min | psi-mode period s | G_eff Pa |
+|---|---|---|---|---|---|---|---|---|
+| C2 2.10 | 76 | 4.2 | 1.0 | 6.31 | 1.291 | 5.82 / 0.05 | 2.02 | 101 |
+| C2 2.15 | 79 | 6.1 | 2.1 | 5.38 | 1.318 | 5.11 / 0.17 | 2.77 | 54 |
+| C2 2.20 | 84 | 8.8 | 16 | 5.35 | 1.336 | 3.82 / 0.47 | 3.18 | 41 |
+| C2 2.25 | 88 | 8.2 | 27 | 5.17 | 1.327 | 4.04 / 0.42 | 3.13 | 42 |
+| C2 2.40 | 106 | 7.5 | 134 | 5.39 | 1.318 | 5.08 / 0.32 | 3.06 | 44 |
+| cubic 2.10 | 74 | 6.2 | 349 | 5.39 | 1.327 | 4.47 / 0.29 | 2.78 (2.71 at 5 mm/s) | 53 (56) |
+
+The prestress term is real: G_eff halves from 2.10 to 2.20 and the slosh period moves 1.29 -> 1.34 s, as predicted.
+But it floors at about 40-55 Pa: at 2.40 and with cubic 2.1 (negative predicted curvature) the mode still reverses
+and oscillates, the slosh never reaches 1.39 s, and tau stays 5.2-5.4 s. A second, h-independent rigidity remains.
