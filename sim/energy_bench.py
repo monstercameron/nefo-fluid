@@ -30,6 +30,12 @@ Round 5 additions (review/round5-synthesis.md; every old field is kept, so old a
     wave_amp_near_m / wave_amp_mid_m  surface amplitude (sqrt(2) std of the p95 height of a 10 cm column) at x = 0.30 m
                                       (near the paddle) and x = 0.75 m (mid-tank); wave_transmission = mid / near;
     wave_level_mid_m                  the mean mid-tank surface level (an inflated bed reads high)
+  U-tube crossing (u_tube gallery scene): d(t) = left-arm minus right-arm surface level (p95 height of each arm)
+    u_diff0_m, u_cross_s    the initial difference and the first time d changes sign (None: the levels never cross)
+    u_overshoot             the largest opposite-sign |d| after the crossing, as a fraction of |d0| (damped swing)
+    u_final_diff_m          mean |d| over the last 3 s (0 when the levels have equalized)
+--k-water K sets every scene's density stiffness from a physical k (m^2/s^2): R = K dt^2 / s^2, as train.py --k-water
+(default: each scene's own ratio; Phase A compares against the exact cache only at the dam break's own stiffness).
 
 Stabilisers (all applied after the step, before the next inertial target is rebuilt):
   --damp f[,f]         velocity factor per step (0.99, 0.995, 0.998, ...); --damp-rate g[,g]: factor exp(-g dt)
@@ -52,6 +58,7 @@ Prints one JSON line per run and a table.
 """
 
 import argparse
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
@@ -76,13 +83,14 @@ FRONT_MASS = 0.05       # front arrival: this share of the mass in the far-wall 
 WAVE_STATIONS = {"wave_tank": (0.30, 0.75)}   # surface gauges (x in m) near the paddle and mid-tank
 WAVE_GAUGE = 0.05       # gauge column half-width (m)
 WAVE_FROM = 2.0         # gauges are read from this time on (s), after the start-up transient
+U_TUBE_ARMS = {"u_tube": ((0.15, 0.13), (0.75, 0.13))}   # (centre, half-width) of the left and right arms (m)
 REFERENCE_NAME = "exact2_dambreak_60hz_120steps_every1_jitter0.05.npz"
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DIRS = (ROOT / "runs" / "reference-cache", ROOT / "runs" / "fleet" / "reference-cache",
                   ROOT / "runs" / "ckpt")   # runs/ckpt ships in the fleet package (fleet/package.sh)
 
 
-def energy_scenes(names=(), count=1800):
+def energy_scenes(names=(), count=1800, k_water=0.0):
     dam = scene_at(SCENES["dambreak"], HZ)
     pool = scene_at(Scene(tank_width=1.6, blocks=[(0.0, 0.0, 1.6, 0.25, 0.0, 0.0)], spacing=0.0133, jitter=0.01), HZ)
     drop = scene_at(Scene(tank_width=1.6, blocks=[(0.0, 0.0, 1.6, 0.15, 0.0, 0.0), (0.55, 0.45, 0.5, 0.2, 0.0, -1.0)],
@@ -91,6 +99,14 @@ def energy_scenes(names=(), count=1800):
     for name in names:
         if name in scenarios.BUILDERS:
             scenes[name] = scenarios.make(name, count, HZ)
+    if k_water:
+        for name, item in scenes.items():
+            scene = item.scene if isinstance(item, scenarios.Scenario) else item
+            scene = replace(scene, stiffness_ratio=k_water * scene.dt ** 2 / scene.spacing ** 2)
+            if isinstance(item, scenarios.Scenario):
+                item.scene = scene
+            else:
+                scenes[name] = scene
     return scenes
 
 
@@ -211,9 +227,9 @@ def phase_a(positions, reference, tank, dt):
     return out
 
 
-def surface_height(x, station):
-    """Free-surface height at a gauge: p95 of y over the particles within WAVE_GAUGE of x = station (0 if < 5)."""
-    column = x[(x[:, 0] - station).abs() < WAVE_GAUGE, 1]
+def surface_height(x, station, half_width=WAVE_GAUGE):
+    """Free-surface height at a gauge: p95 of y over the particles within half_width of x = station (0 if < 5)."""
+    column = x[(x[:, 0] - station).abs() < half_width, 1]
     return float(torch.quantile(column, 0.95)) if len(column) >= 5 else 0.0
 
 
@@ -228,6 +244,20 @@ def wave_metrics(gauges):
     return {"wave_amp_near_m": round(float(near), 5), "wave_amp_mid_m": round(float(mid), 5),
             "wave_transmission": round(float(mid / max(near, 1e-9)), 4),
             "wave_level_mid_m": round(float(series[:, 1].mean()), 5)}
+
+
+def u_tube_metrics(levels, dt):
+    """U-tube crossing from per-frame (left, right) arm levels (frame 0 = the initial state)."""
+    d = np.array([left - right for left, right in levels])
+    if len(d) < 2 or d[0] == 0:
+        return {}
+    sign = np.sign(d[0])
+    crossed = np.nonzero(np.sign(d) == -sign)[0]
+    tail = d[-int(TAIL_SECONDS * HZ):]
+    return {"u_diff0_m": round(float(d[0]), 5),
+            "u_cross_s": None if len(crossed) == 0 else round(float(crossed[0]) * dt, 4),
+            "u_overshoot": 0.0 if len(crossed) == 0 else round(float(np.abs(d[crossed]).max() / abs(d[0])), 4),
+            "u_final_diff_m": round(float(np.abs(tail).mean()), 5)}
 
 
 def apply_variant(network, variant):
@@ -274,7 +304,9 @@ def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, 
     track = reference is not None and seconds >= PHASE_A_STEPS / HZ
     trajectory = [ep.x.cpu().numpy().astype(np.float64)] if track else None
     stations = WAVE_STATIONS.get(scenario.name) if scenario is not None else None
+    arms = U_TUBE_ARMS.get(scenario.name) if scenario is not None else None
     gauges = []
+    levels = [[surface_height(ep.x, c, w) for c, w in arms]] if arms else []
     diverged = None
     for s in range(1, steps + 1):
         if moving:
@@ -312,6 +344,8 @@ def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, 
             trajectory.append(ep.x.cpu().numpy().astype(np.float64))
         if stations and s >= WAVE_FROM * HZ:
             gauges.append([surface_height(ep.x, station) for station in stations])
+        if arms:
+            levels.append([surface_height(ep.x, c, w) for c, w in arms])
         if s > steps - tail:
             speed2.append(float(ep.v.square().sum(1).mean()))
             pos_speed2.append(float(((ep.x - start) / ep.params.dt).square().sum(1).mean()))
@@ -342,6 +376,8 @@ def run(network, scene, k, seconds, jacobi, damp, limit, device, smooth=0.0, *, 
         row.update(phase_a(np.stack(trajectory), reference, scene.tank_width, 1.0 / HZ))
     if stations and diverged is None:
         row.update(wave_metrics(gauges))
+    if arms and diverged is None:
+        row.update(u_tube_metrics(levels, 1.0 / HZ))
     return row
 
 
@@ -360,11 +396,12 @@ def main():
     parser.add_argument("--variants", default="plain", help="solver variants: plain,reset,gate4,gate4n,reset+gate8")
     parser.add_argument("--scenes", default="dambreak,pool,drop", help="also any scenarios.py gallery name")
     parser.add_argument("--gallery-count", type=int, default=1800, help="particles in a gallery scene")
+    parser.add_argument("--k-water", type=float, default=0.0, help="physical stiffness k (m^2/s^2) for every scene")
     parser.add_argument("--output", default="")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     names = args.scenes.split(",")
-    scenes = energy_scenes(names, args.gallery_count)
+    scenes = energy_scenes(names, args.gallery_count, args.k_water)
     unknown = [n for n in names if n not in scenes]
     if unknown:
         parser.error(f"--scenes: unknown {unknown}")
@@ -394,11 +431,13 @@ def main():
                                     scene = scenario.scene if scenario else item
                                     r = run(network, scene, k, args.seconds, jacobi, damp, mode, device, smooth,
                                             scenario=scenario, cell=args.fluct_cell,
-                                            reference=reference if scene_name == "dambreak" else None)
+                                            reference=reference if scene_name == "dambreak" and not args.k_water
+                                            else None)
                                     r = {"model": name, "scene": scene_name, "K": k, "jacobi": jacobi,
                                          "damp": round(damp, 6), "xsph": smooth, "limit": mode != "none",
                                          "seconds": args.seconds, **r, "limit_mode": mode, "variant": variant,
-                                         "damp_rate": rate, "fluct_cell": args.fluct_cell}
+                                         "damp_rate": rate, "fluct_cell": args.fluct_cell,
+                                         "k_water": args.k_water or None}
                                     print(json.dumps(r), flush=True)
                                     if out:
                                         out.write(json.dumps(r) + "\n")

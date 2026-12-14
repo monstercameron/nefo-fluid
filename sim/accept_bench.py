@@ -1,11 +1,14 @@
 """Energy-stable acceptance (sim/accept.py) and stiffness study bench. One JSON line per run.
 
 Methods (--weights, comma-separated): a checkpoint path (K learned + J Jacobi per step, --ks x --jacobi), "jacobi"
-(--jacobi-iters classical Jacobi iterations per step) or "exact" (exact_solve to convergence; records the residual).
+(--jacobi-iters classical Jacobi iterations per step), "exact" (exact.exact_solve, float32; records the residual) or
+"exact64" (exact64_solve: float64, diagonal refreshed every 25 iterations, residual stop ||D^-1/2 g||_inf < 1e-8 m/s;
+records convergence, the post-solve clamp distance and the energy identity dH = r.dx - |dv|^2/2 - B_U per step).
 Fixes (--modes): none; limiter (energy_bench's global limiter + damping 0.99, the live workaround); global (a);
 local (b); rglobal / rlocal (2 Jacobi repair iterations first, then (a) / (b)).
 Stiffness (--ratios): Scene.stiffness_ratio at the 200 Hz base step (3000 = default), kept physical at 60 Hz
-(sweep.scene_at).
+(sweep.scene_at), so the effective 60 Hz ratio is (200/60)^2 = 11.1x larger (rows: ratio_eff, k = ratio_eff s^2/dt^2,
+c_s = sqrt(k) m/s, hydro_c_025m = g * 0.25 m / k, the hydrostatic compression at 0.25 m depth). k scales with s^2.
 
 Scenes: dambreak, pool, drop (energy_bench's), pool_small (444 particles, tank a whole number of spacings; for the
 exact solve), dam_small (345 particles), dam10k (the dam break at ~10K particles, for timing), wave_tank (scenarios.py, --count particles).
@@ -30,7 +33,7 @@ Usage: python accept_bench.py --weights ../runs/fleet/e5-b3-long/weights.pt --ks
 """
 
 import argparse
-from dataclasses import replace
+from dataclasses import fields, replace
 import json
 import math
 import time
@@ -42,8 +45,9 @@ import energy_bench as eb
 import scenarios
 from accept import EnergyAcceptance
 from bench import SCENES, isolated_fraction, load_network
-from exact import exact_solve
-from fluid import Scene, build_pairs, gauss_newton_diagonal, packed_clamp_box
+from exact import PAIR_MARGIN, exact_solve
+from fluid import (GRAVITY, Scene, StepData, build_pairs, gauss_newton_diagonal, packed_clamp_box, packed_energy,
+                   pair_weights)
 from solver import accept_learned, jacobi_iteration, learned_iteration, sync
 from sweep import JACOBI_ALPHA, scene_at
 
@@ -54,6 +58,8 @@ LIMITER_DAMP = 0.99
 WAVE_PROBES = (0.35, 0.8)
 WAVE_LEVEL = np.arange(0.3, 0.951, 0.05)
 WAVE_WINDOW = (2.0, 6.0)
+EXACT64_ITERATIONS = 1500     # cap per step; unconverged steps are counted (residual >= tolerance)
+EXACT64_TOLERANCE = 1e-8      # ||D^-1/2 g||_inf, m/s
 
 
 def build_scene(name, ratio, count):
@@ -88,7 +94,133 @@ def surface(x, s, at):
     return y.topk(2).values[1]
 
 
+def as_double(obj):
+    """Copy of a NodeFields / StepData with every floating tensor in float64."""
+    return replace(obj, **{f.name: getattr(obj, f.name).double() for f in fields(obj)
+                           if torch.is_tensor(getattr(obj, f.name)) and getattr(obj, f.name).is_floating_point()})
+
+
+def exact64_solve(ep, max_iterations=None, tolerance=EXACT64_TOLERANCE, history_size=40):
+    """Float64 control of the exact step (Gemini round 6, section 5): exact.exact_solve's preconditioned L-BFGS with
+    Armijo backtracking, but in float64, with the Gauss-Newton diagonal (the L-BFGS initial Hessian; history kept)
+    refreshed every 25 iterations, and stopping on
+    the residual ||D^-1/2 g||_inf < tolerance (m/s: D ~ 1/dt^2, g ~ dx/dt^2) instead of on the energy change.
+    Returns (x float64, final ||D^-1/2 g||_inf, iterations)."""
+    max_iterations = max_iterations or EXACT64_ITERATIONS
+    spacing, h = ep.params.spacing, ep.params.h
+    f = as_double(ep.node_fields())
+    x = ep.candidate.detach().double()
+
+    def rebuild(x):
+        ep.pairs = build_pairs(x.float(), h + PAIR_MARGIN * spacing)
+        ep.pair_weight = pair_weights(ep.x, ep.pairs, h)
+        return as_double(ep.step_data()), x.clone()
+
+    def energy_grad(x, step):
+        with torch.enable_grad():
+            xg = x.detach().requires_grad_(True)
+            e = packed_energy(xg, step, f)[0]
+            (g,) = torch.autograd.grad(e, xg)
+        return e.detach(), g
+
+    step, anchor = rebuild(x)
+    energy, grad = energy_grad(x, step)
+    history, iterations, residual = [], 0, float("inf")
+    while iterations < max_iterations:
+        if iterations % 25 == 0:
+            diagonal = gauss_newton_diagonal(x, step, f).clamp_min(1e-12)
+            inverse = 1.0 / diagonal
+        residual = float((grad / diagonal.sqrt()).abs().max())
+        if residual < tolerance:
+            break
+        q, alphas = grad.clone(), []
+        for s_, y_, rho in reversed(history):
+            a = rho * (s_ * q).sum()
+            alphas.append(a)
+            q -= a * y_
+        r = inverse * q
+        for (s_, y_, rho), a in zip(history, reversed(alphas)):
+            r += s_ * (a - rho * (y_ * r).sum())
+        direction = -r
+        slope = float((grad * direction).sum())
+        if slope >= 0:
+            history.clear()
+            direction = -inverse * grad
+            slope = float((grad * direction).sum())
+        t = 1.0
+        for _ in range(60):
+            new_energy = packed_energy(x + t * direction, step, f)[0]
+            if float(new_energy) <= float(energy) + 1e-4 * t * slope:
+                break
+            t *= 0.5
+        else:
+            break                                   # no decrease even in float64: report the residual
+        move = t * direction
+        x = x + move
+        iterations += 1
+        if float((x - anchor).norm(dim=1).max()) > 0.45 * PAIR_MARGIN * spacing:
+            step, anchor = rebuild(x)
+            history.clear()
+            energy, grad = energy_grad(x, step)
+            continue
+        new_energy, new_grad = energy_grad(x, step)
+        y_ = new_grad - grad
+        sy = float((move * y_).sum())
+        if sy > 1e-30:
+            history.append((move, y_, 1.0 / sy))
+            history = history[-history_size:]
+        energy, grad = new_energy, new_grad
+    return x, residual, iterations
+
+
+def energy_identity(ep, x_new):
+    """Gemini round 6 identity terms (float64, J/kg) of the step x_n -> x_new (viscosity 0, no pressure):
+    dH = r . dx - |dv|^2 / 2 - B_U, with r = grad E_step(x_new) and B_U = U(x_n) - U(x_new) + grad U(x_new) . dx."""
+    f = as_double(ep.node_fields())
+    x_n, v_n, dt = ep.x.double(), ep.v.double(), ep.params.dt
+    x_new = x_new.double()
+    reach = float((x_new - x_n).norm(dim=1).max())
+    pairs = build_pairs(x_n.float(), ep.params.h + 2 * reach + ep.params.spacing)   # holds every pair < h at both
+    zeros = torch.zeros(len(pairs), dtype=torch.float64, device=x_n.device)
+    pressure = torch.zeros(len(x_n), dtype=torch.float64, device=x_n.device)
+    inertial = x_n + dt * v_n + dt * dt * x_n.new_tensor([0.0, -GRAVITY])
+
+    def value_grad(x, step):
+        with torch.enable_grad():
+            xg = x.detach().requires_grad_(True)
+            e = packed_energy(xg, step, f)[0]
+            (g,) = torch.autograd.grad(e, xg)
+        return e.detach(), g
+
+    def potential(x):     # U_int(x): packed_energy with inertia and viscosity switched off
+        return value_grad(x, StepData(x, x, pressure, pairs, zeros))
+
+    _, r = value_grad(x_new, StepData(inertial, x_n, pressure, pairs, zeros))
+    u_n, _ = potential(x_n)
+    u_new, grad_u = potential(x_new)
+    dx = x_new - x_n
+    v_new = dx / dt
+    mass = len(x_n)
+    kinetic = lambda v: 0.5 * float(v.square().sum())
+    grav = lambda x: GRAVITY * float(x[:, 1].sum())
+    d_h = kinetic(v_new) + grav(x_new) + float(u_new) - kinetic(v_n) - grav(x_n) - float(u_n)
+    work = float((r * dx).sum())
+    dv = kinetic(v_new - v_n)
+    bregman = float(u_n - u_new + (grad_u * dx).sum())
+    return {"dH": d_h / mass, "r_dx": work / mass, "half_dv2": dv / mass, "B_U": bregman / mass,
+            "identity_err": (d_h - (work - dv - bregman)) / mass}
+
+
 def make_step(method, network, k, jacobi, jacobi_iters, residuals):
+    if method == "exact64":
+        def solve(ep):
+            x, residual, iterations = exact64_solve(ep)
+            terms = energy_identity(ep, x)
+            box = packed_clamp_box(x.float(), ep.node_fields())
+            clamp = float((box.double() - x).norm(dim=1).max()) / ep.params.spacing
+            residuals.append({"resid": residual, "iters": iterations, "clamp_spacings": clamp, **terms})
+            ep.candidate = box
+        return solve
     if method == "exact":
         def solve(ep):
             g0 = ep.energy_and_gradient()[1]
@@ -196,7 +328,8 @@ def run(method, network, scene, scenario, name, k, jacobi, jacobi_iters, mode, s
     e_rest = G * rest_h
     ok = diverged is None
     row = {
-        "n": ep.n, "diverged": diverged,
+        "n": ep.n, "diverged": diverged, "ratio_eff": round(scene.stiffness_ratio, 2), "k": round(ep.params.k, 2),
+        "c_s": round(math.sqrt(ep.params.k), 3), "hydro_c_025m": round(G * 0.25 / ep.params.k, 5),
         "agitation": round(math.sqrt(np.mean(speed2)), 4) if ok else None,
         "pos_agitation": round(math.sqrt(np.mean(pos_speed2)), 4) if ok else None,
         "spray_pct": round(100 * float(np.mean(spray)), 2) if ok and spray else None,
@@ -214,7 +347,20 @@ def run(method, network, scene, scenario, name, k, jacobi, jacobi_iters, mode, s
         row.update({f"removed_{key}": round(v, 4) for key, v in removed.items()})
     if acceptance is not None:
         row.update(acceptance.summary())
-    if residuals:
+    if residuals and isinstance(residuals[0], dict):   # exact64: convergence and the energy-identity terms
+        col = {key: np.array([r[key] for r in residuals]) for key in residuals[0]}
+        rise = col["dH"] > 0
+        row.update({
+            "resid_max": float(f"{col['resid'].max():.3g}"), "resid_median": float(f"{np.median(col['resid']):.3g}"),
+            "unconverged_steps": int((col["resid"] >= EXACT64_TOLERANCE).sum()), "iters_mean": round(float(col["iters"].mean()), 1),
+            "iters_max": int(col["iters"].max()), "clamp_max_spacings": round(float(col["clamp_spacings"].max()), 5),
+            "dH_rise_steps": int(rise.sum()), "dH_rise_sum": round(float(col["dH"][rise].sum()), 6),
+            "r_dx_on_rises": round(float(col["r_dx"][rise].sum()), 6),
+            "minus_B_U_on_rises": round(float(-col["B_U"][rise].sum()), 6),
+            "identity_err_max": float(f"{np.abs(col['identity_err']).max():.3g}"),
+            "steps": {key: [float(f"{v:.4g}") for v in col[key]] for key in ("dH", "r_dx", "half_dv2", "B_U", "resid")},
+        })
+    elif residuals:
         newton, relative = zip(*residuals)
         row.update({"resid_newton_max": round(max(newton), 6), "resid_newton_mean": round(float(np.mean(newton)), 6),
                     "resid_rel_max": float(f"{max(relative):.3g}"), "resid_rel_mean": float(f"{np.mean(relative):.3g}")})
@@ -263,12 +409,13 @@ def main():
         reference = np.load(shipped, allow_pickle=True)["positions"].astype(np.float64)
     out = open(args.output, "a") if args.output else None
     for weights in args.weights.split(","):
-        if weights in ("jacobi", "exact"):
-            method, network, model, combos = weights, None, weights, [(0, args.jacobi_iters if weights == "jacobi" else 0)]
+        if weights in ("jacobi", "exact", "exact64"):
+            method, network, model = weights, None, weights
+            combos = [(0, args.jacobi_iters if weights == "jacobi" else 0)]
         else:
             method, network = "learned", load_network(weights, device)
             eb.apply_variant(network, "plain")
-            model = weights.rstrip("/").split("/")[-2]
+            model = weights.split("/")[-2] if weights.endswith("weights.pt") else weights.split("/")[-1].removesuffix(".pt")
             combos = [(int(k), int(j)) for k in args.ks.split(",") for j in args.jacobi.split(",")]
         for k, jacobi in combos:
             for ratio in [float(r) for r in args.ratios.split(",")]:

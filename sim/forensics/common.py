@@ -32,6 +32,8 @@ OUT = ROOT / "results" / "forensics"
 WEIGHTS = {"e5-b3-long": ROOT / "runs/fleet/e5-b3-long/weights.pt", "c3-2lvl": ROOT / "runs/fleet/c3-2lvl/weights.pt"}
 HZ = 60
 DEVICE = torch.device("cpu" if os.environ.get("FORENSICS_CPU") or not torch.cuda.is_available() else "cuda")
+if DEVICE.type == "cpu":
+    torch.set_num_threads(int(os.environ.get("FORENSICS_THREADS", "4")))
 
 
 def pool_scene():

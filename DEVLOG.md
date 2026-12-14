@@ -778,3 +778,45 @@ Astra inspected the code and the saved data itself. Verified items:
   - Wave transmission is now a first-class benchmark criterion.
   - Candidate fixes: a softer stiffness ratio (better conditioning); a stronger coarse correction; training with
     long-wavelength forcing.
+
+### 2026-12-14: published as a public repo
+- Repo: https://github.com/monstercameron/nefo-fluid. Licence MIT; Pages are served from `docs/` at
+  https://monstercameron.github.io/nefo-fluid/.
+- Cleaned before publishing:
+  - machine paths and the username removed from the fleet scripts. `fleet/common.sh` now derives the repo root
+    itself and reads machine-specific settings from an untracked `fleet/local.sh`;
+  - paths sanitised in the archived peer replies;
+  - SSH key names removed from the notes.
+- Attribution:
+  - NeDO's Apache-2.0 licence is in `licenses/`;
+  - `THIRD_PARTY_NOTICES.md` covers NeDO, three.js and KaTeX, and credits the tools;
+  - headers mark the adapted files in `sim/`;
+  - the README and paper name Claude Code.
+- Exported WebGPU weights ship; PyTorch checkpoints, runs, clips and caches stay out (`.gitignore`).
+- The snapshot was taken while agents were mid-edit; every .py and .js file compiled at commit time.
+
+### Round 6 peer review (Gemini + Astra): see review/round6-synthesis.md
+- **Agreed:**
+  - The wave and U-tube failures are long-wavelength under-convergence: divergence-free modes are almost untouched by
+    diagonal-preconditioned primal iterations at effective R ≈ 33,333 (60 Hz).
+  - The churn is partly separate.
+  - Use a physical k (a few hundred to 1,000 m²/s²).
+  - Add a deterministic coarse pressure/Galerkin correction, with the learned optimizer as the fine smoother.
+  - The exact cache is not converged: post-impact residuals are 172–205 m/s².
+  - Benchmark DFSPH and a fixed PBF.
+- **Plan:** mechanism experiments first, following Astra's order. Then train the hybrid.
+
+### 2026-12-14: owner goal (standing)
+"keep testing and experimenting until you get a model that behaves like water and the exit flag is if the 3d tank
+render looks and works like a real fish tank but in real time".
+
+**Acceptance gate, from the round-6 peers plus the owner's goal:**
+- **Model:**
+  - still pool < 0.1 m/s at 7–10 s;
+  - waves cross the tank;
+  - the U-tube crosses its level and decays;
+  - < 5% compression and no inflation;
+  - the dam-break front within 10%;
+  - 10K particles in < 4 ms.
+- **Tank:** the 3D viewer shows it running in real time and reads as a glass fish tank: water that settles calmly,
+  sloshes and carries waves when disturbed, and floats and sinks objects.

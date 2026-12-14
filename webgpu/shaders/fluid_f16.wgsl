@@ -475,297 +475,6 @@ fn gelu_f2(vf: vec2f) -> vec2<f16> {
   return vec2<f16>(0.5 * vf * (vec2f(1.0) + tanh(u)));
 }
 
-fn mm_TA_f32(wofs: u32, wstride: u32, rg: u32, cg: u32) -> FFrag {
-  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
-  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
-  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
-  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
-  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
-  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
-  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
-  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
-  var wb = wofs + cg; let ws2 = 2u * wstride; let ws3 = 3u * wstride; let ws4 = 4u * wstride;
-  {
-      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
-      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
-      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
-      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
-      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
-      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
-      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
-      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
-      for (var k = 0u; k < 24u; k += 4u) {
-        let av0 = TA[(k + 0u) * 4u + rg];
-        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
-        let av1 = TA[(k + 1u) * 4u + rg];
-        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
-        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
-          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
-          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
-          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
-          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
-          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
-          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
-          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
-          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
-        }
-        let av2 = TA[(k + 2u) * 4u + rg];
-        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
-        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
-          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
-          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
-          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
-          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
-          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
-          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
-          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
-          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
-        }
-        let av3 = TA[(k + 3u) * 4u + rg];
-        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
-        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
-          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
-          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
-          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
-          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
-          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
-          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
-          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
-          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
-        }
-        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
-          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
-          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
-          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
-          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
-          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
-          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
-          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
-          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
-        }
-        wb += ws4;
-      }
-      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
-      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
-      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
-      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
-      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
-      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
-      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
-      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
-      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
-      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
-      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
-      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
-      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
-      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
-      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
-      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
-      for (var k = 24u; k < 48u; k += 4u) {
-        let av0 = TA[(k + 0u) * 4u + rg];
-        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
-        let av1 = TA[(k + 1u) * 4u + rg];
-        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
-        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
-          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
-          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
-          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
-          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
-          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
-          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
-          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
-          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
-        }
-        let av2 = TA[(k + 2u) * 4u + rg];
-        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
-        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
-          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
-          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
-          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
-          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
-          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
-          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
-          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
-          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
-        }
-        let av3 = TA[(k + 3u) * 4u + rg];
-        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
-        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
-          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
-          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
-          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
-          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
-          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
-          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
-          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
-          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
-        }
-        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
-          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
-          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
-          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
-          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
-          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
-          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
-          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
-          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
-        }
-        wb += ws4;
-      }
-      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
-      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
-      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
-      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
-      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
-      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
-      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
-      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
-      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
-      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
-      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
-      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
-      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
-      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
-      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
-      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
-      for (var k = 48u; k < 72u; k += 4u) {
-        let av0 = TA[(k + 0u) * 4u + rg];
-        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
-        let av1 = TA[(k + 1u) * 4u + rg];
-        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
-        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
-          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
-          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
-          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
-          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
-          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
-          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
-          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
-          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
-        }
-        let av2 = TA[(k + 2u) * 4u + rg];
-        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
-        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
-          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
-          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
-          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
-          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
-          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
-          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
-          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
-          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
-        }
-        let av3 = TA[(k + 3u) * 4u + rg];
-        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
-        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
-          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
-          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
-          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
-          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
-          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
-          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
-          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
-          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
-        }
-        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
-          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
-          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
-          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
-          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
-          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
-          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
-          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
-          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
-        }
-        wb += ws4;
-      }
-      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
-      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
-      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
-      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
-      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
-      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
-      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
-      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
-      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
-      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
-      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
-      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
-      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
-      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
-      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
-      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
-      for (var k = 72u; k < 96u; k += 4u) {
-        let av0 = TA[(k + 0u) * 4u + rg];
-        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
-        let av1 = TA[(k + 1u) * 4u + rg];
-        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
-        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
-          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
-          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
-          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
-          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
-          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
-          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
-          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
-          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
-        }
-        let av2 = TA[(k + 2u) * 4u + rg];
-        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
-        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
-          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
-          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
-          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
-          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
-          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
-          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
-          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
-          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
-        }
-        let av3 = TA[(k + 3u) * 4u + rg];
-        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
-        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
-          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
-          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
-          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
-          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
-          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
-          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
-          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
-          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
-        }
-        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
-          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
-          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
-          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
-          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
-          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
-          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
-          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
-          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
-        }
-        wb += ws4;
-      }
-      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
-      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
-      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
-      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
-      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
-      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
-      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
-      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
-  }
-  return FFrag(
-    FRow(f00,f01,f02,f03,f04,f05),
-    FRow(f10,f11,f12,f13,f14,f15),
-    FRow(f20,f21,f22,f23,f24,f25),
-    FRow(f30,f31,f32,f33,f34,f35),
-    FRow(f40,f41,f42,f43,f44,f45),
-    FRow(f50,f51,f52,f53,f54,f55),
-    FRow(f60,f61,f62,f63,f64,f65),
-    FRow(f70,f71,f72,f73,f74,f75)
-  );
-}
 fn mm_TA(wofs: u32, wstride: u32, rg: u32, cg: u32) -> HFrag {
   var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
   var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
@@ -1598,21 +1307,1357 @@ fn dir_row_dot_f(r: FRow, d1b: FRow, wx: FRow, wy: FRow) -> vec2f {
 }
 
 
+fn enc_e2_ln_store(row0: u32, n: u32, t: u32, rg: u32, cg: u32) {
+  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
+  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
+  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
+  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
+  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
+  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
+  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
+  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
+  { var wb = (U.wo0.z >> 1u) + cg; let wstride = 24u; let ws2 = 48u; let ws3 = 72u; let ws4 = 96u;
+      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
+      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
+      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
+      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
+      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
+      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
+      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
+      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
+      for (var k = 0u; k < 24u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 24u; k < 48u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 48u; k < 72u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 72u; k < 96u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+  }
+  { let b = load_w_row(U.wo0.w, cg);
+    f00+=b.c0;f01+=b.c1;f02+=b.c2;f03+=b.c3;f04+=b.c4;f05+=b.c5;
+    f10+=b.c0;f11+=b.c1;f12+=b.c2;f13+=b.c3;f14+=b.c4;f15+=b.c5;
+    f20+=b.c0;f21+=b.c1;f22+=b.c2;f23+=b.c3;f24+=b.c4;f25+=b.c5;
+    f30+=b.c0;f31+=b.c1;f32+=b.c2;f33+=b.c3;f34+=b.c4;f35+=b.c5;
+    f40+=b.c0;f41+=b.c1;f42+=b.c2;f43+=b.c3;f44+=b.c4;f45+=b.c5;
+    f50+=b.c0;f51+=b.c1;f52+=b.c2;f53+=b.c3;f54+=b.c4;f55+=b.c5;
+    f60+=b.c0;f61+=b.c1;f62+=b.c2;f63+=b.c3;f64+=b.c4;f65+=b.c5;
+    f70+=b.c0;f71+=b.c1;f72+=b.c2;f73+=b.c3;f74+=b.c4;f75+=b.c5;
+  }
+  { let r = row0 + 8u * rg;
+    if (r + 0u < n) { let p = U.xo.x * 2u + (r + 0u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f00),vec2<f16>(f01)); X[p+8u]=vec4<f16>(vec2<f16>(f02),vec2<f16>(f03)); X[p+16u]=vec4<f16>(vec2<f16>(f04),vec2<f16>(f05)); }
+    if (r + 1u < n) { let p = U.xo.x * 2u + (r + 1u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f10),vec2<f16>(f11)); X[p+8u]=vec4<f16>(vec2<f16>(f12),vec2<f16>(f13)); X[p+16u]=vec4<f16>(vec2<f16>(f14),vec2<f16>(f15)); }
+    if (r + 2u < n) { let p = U.xo.x * 2u + (r + 2u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f20),vec2<f16>(f21)); X[p+8u]=vec4<f16>(vec2<f16>(f22),vec2<f16>(f23)); X[p+16u]=vec4<f16>(vec2<f16>(f24),vec2<f16>(f25)); }
+    if (r + 3u < n) { let p = U.xo.x * 2u + (r + 3u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f30),vec2<f16>(f31)); X[p+8u]=vec4<f16>(vec2<f16>(f32),vec2<f16>(f33)); X[p+16u]=vec4<f16>(vec2<f16>(f34),vec2<f16>(f35)); }
+    if (r + 4u < n) { let p = U.xo.x * 2u + (r + 4u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f40),vec2<f16>(f41)); X[p+8u]=vec4<f16>(vec2<f16>(f42),vec2<f16>(f43)); X[p+16u]=vec4<f16>(vec2<f16>(f44),vec2<f16>(f45)); }
+    if (r + 5u < n) { let p = U.xo.x * 2u + (r + 5u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f50),vec2<f16>(f51)); X[p+8u]=vec4<f16>(vec2<f16>(f52),vec2<f16>(f53)); X[p+16u]=vec4<f16>(vec2<f16>(f54),vec2<f16>(f55)); }
+    if (r + 6u < n) { let p = U.xo.x * 2u + (r + 6u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f60),vec2<f16>(f61)); X[p+8u]=vec4<f16>(vec2<f16>(f62),vec2<f16>(f63)); X[p+16u]=vec4<f16>(vec2<f16>(f64),vec2<f16>(f65)); }
+    if (r + 7u < n) { let p = U.xo.x * 2u + (r + 7u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f70),vec2<f16>(f71)); X[p+8u]=vec4<f16>(vec2<f16>(f72),vec2<f16>(f73)); X[p+16u]=vec4<f16>(vec2<f16>(f74),vec2<f16>(f75)); }
+  }
+  let o0 = U.blk[0];
+  let rs_0 = (f00+f01+f02+f03+f04+f05);
+  let rs_1 = (f10+f11+f12+f13+f14+f15);
+  let rs_2 = (f20+f21+f22+f23+f24+f25);
+  let rs_3 = (f30+f31+f32+f33+f34+f35);
+  let rs_4 = (f40+f41+f42+f43+f44+f45);
+  let rs_5 = (f50+f51+f52+f53+f54+f55);
+  let rs_6 = (f60+f61+f62+f63+f64+f65);
+  let rs_7 = (f70+f71+f72+f73+f74+f75);
+  let m0 = rowsum8(vec4f(rs_0.x+rs_0.y, rs_1.x+rs_1.y, rs_2.x+rs_2.y, rs_3.x+rs_3.y), t) * (1.0 / 96.0);
+  let m1 = rowsum8(vec4f(rs_4.x+rs_4.y, rs_5.x+rs_5.y, rs_6.x+rs_6.y, rs_7.x+rs_7.y), t) * (1.0 / 96.0);
+  f00-=vec2f(m0.x);f01-=vec2f(m0.x);f02-=vec2f(m0.x);f03-=vec2f(m0.x);f04-=vec2f(m0.x);f05-=vec2f(m0.x);
+  f10-=vec2f(m0.y);f11-=vec2f(m0.y);f12-=vec2f(m0.y);f13-=vec2f(m0.y);f14-=vec2f(m0.y);f15-=vec2f(m0.y);
+  f20-=vec2f(m0.z);f21-=vec2f(m0.z);f22-=vec2f(m0.z);f23-=vec2f(m0.z);f24-=vec2f(m0.z);f25-=vec2f(m0.z);
+  f30-=vec2f(m0.w);f31-=vec2f(m0.w);f32-=vec2f(m0.w);f33-=vec2f(m0.w);f34-=vec2f(m0.w);f35-=vec2f(m0.w);
+  f40-=vec2f(m1.x);f41-=vec2f(m1.x);f42-=vec2f(m1.x);f43-=vec2f(m1.x);f44-=vec2f(m1.x);f45-=vec2f(m1.x);
+  f50-=vec2f(m1.y);f51-=vec2f(m1.y);f52-=vec2f(m1.y);f53-=vec2f(m1.y);f54-=vec2f(m1.y);f55-=vec2f(m1.y);
+  f60-=vec2f(m1.z);f61-=vec2f(m1.z);f62-=vec2f(m1.z);f63-=vec2f(m1.z);f64-=vec2f(m1.z);f65-=vec2f(m1.z);
+  f70-=vec2f(m1.w);f71-=vec2f(m1.w);f72-=vec2f(m1.w);f73-=vec2f(m1.w);f74-=vec2f(m1.w);f75-=vec2f(m1.w);
+  let q_0 = dot(f00,f00)+dot(f01,f01)+dot(f02,f02)+dot(f03,f03)+dot(f04,f04)+dot(f05,f05);
+  let q_1 = dot(f10,f10)+dot(f11,f11)+dot(f12,f12)+dot(f13,f13)+dot(f14,f14)+dot(f15,f15);
+  let q_2 = dot(f20,f20)+dot(f21,f21)+dot(f22,f22)+dot(f23,f23)+dot(f24,f24)+dot(f25,f25);
+  let q_3 = dot(f30,f30)+dot(f31,f31)+dot(f32,f32)+dot(f33,f33)+dot(f34,f34)+dot(f35,f35);
+  let q_4 = dot(f40,f40)+dot(f41,f41)+dot(f42,f42)+dot(f43,f43)+dot(f44,f44)+dot(f45,f45);
+  let q_5 = dot(f50,f50)+dot(f51,f51)+dot(f52,f52)+dot(f53,f53)+dot(f54,f54)+dot(f55,f55);
+  let q_6 = dot(f60,f60)+dot(f61,f61)+dot(f62,f62)+dot(f63,f63)+dot(f64,f64)+dot(f65,f65);
+  let q_7 = dot(f70,f70)+dot(f71,f71)+dot(f72,f72)+dot(f73,f73)+dot(f74,f74)+dot(f75,f75);
+  let inv0 = inverseSqrt(rowsum8(vec4f(q_0, q_1, q_2, q_3), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let inv1 = inverseSqrt(rowsum8(vec4f(q_4, q_5, q_6, q_7), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let lgn = load_w_row(o0.x, cg); let lbn = load_w_row(o0.y, cg);
+  f00=fma(f00*vec2f(inv0.x),lgn.c0,lbn.c0);f01=fma(f01*vec2f(inv0.x),lgn.c1,lbn.c1);f02=fma(f02*vec2f(inv0.x),lgn.c2,lbn.c2);f03=fma(f03*vec2f(inv0.x),lgn.c3,lbn.c3);f04=fma(f04*vec2f(inv0.x),lgn.c4,lbn.c4);f05=fma(f05*vec2f(inv0.x),lgn.c5,lbn.c5);
+  f10=fma(f10*vec2f(inv0.y),lgn.c0,lbn.c0);f11=fma(f11*vec2f(inv0.y),lgn.c1,lbn.c1);f12=fma(f12*vec2f(inv0.y),lgn.c2,lbn.c2);f13=fma(f13*vec2f(inv0.y),lgn.c3,lbn.c3);f14=fma(f14*vec2f(inv0.y),lgn.c4,lbn.c4);f15=fma(f15*vec2f(inv0.y),lgn.c5,lbn.c5);
+  f20=fma(f20*vec2f(inv0.z),lgn.c0,lbn.c0);f21=fma(f21*vec2f(inv0.z),lgn.c1,lbn.c1);f22=fma(f22*vec2f(inv0.z),lgn.c2,lbn.c2);f23=fma(f23*vec2f(inv0.z),lgn.c3,lbn.c3);f24=fma(f24*vec2f(inv0.z),lgn.c4,lbn.c4);f25=fma(f25*vec2f(inv0.z),lgn.c5,lbn.c5);
+  f30=fma(f30*vec2f(inv0.w),lgn.c0,lbn.c0);f31=fma(f31*vec2f(inv0.w),lgn.c1,lbn.c1);f32=fma(f32*vec2f(inv0.w),lgn.c2,lbn.c2);f33=fma(f33*vec2f(inv0.w),lgn.c3,lbn.c3);f34=fma(f34*vec2f(inv0.w),lgn.c4,lbn.c4);f35=fma(f35*vec2f(inv0.w),lgn.c5,lbn.c5);
+  f40=fma(f40*vec2f(inv1.x),lgn.c0,lbn.c0);f41=fma(f41*vec2f(inv1.x),lgn.c1,lbn.c1);f42=fma(f42*vec2f(inv1.x),lgn.c2,lbn.c2);f43=fma(f43*vec2f(inv1.x),lgn.c3,lbn.c3);f44=fma(f44*vec2f(inv1.x),lgn.c4,lbn.c4);f45=fma(f45*vec2f(inv1.x),lgn.c5,lbn.c5);
+  f50=fma(f50*vec2f(inv1.y),lgn.c0,lbn.c0);f51=fma(f51*vec2f(inv1.y),lgn.c1,lbn.c1);f52=fma(f52*vec2f(inv1.y),lgn.c2,lbn.c2);f53=fma(f53*vec2f(inv1.y),lgn.c3,lbn.c3);f54=fma(f54*vec2f(inv1.y),lgn.c4,lbn.c4);f55=fma(f55*vec2f(inv1.y),lgn.c5,lbn.c5);
+  f60=fma(f60*vec2f(inv1.z),lgn.c0,lbn.c0);f61=fma(f61*vec2f(inv1.z),lgn.c1,lbn.c1);f62=fma(f62*vec2f(inv1.z),lgn.c2,lbn.c2);f63=fma(f63*vec2f(inv1.z),lgn.c3,lbn.c3);f64=fma(f64*vec2f(inv1.z),lgn.c4,lbn.c4);f65=fma(f65*vec2f(inv1.z),lgn.c5,lbn.c5);
+  f70=fma(f70*vec2f(inv1.w),lgn.c0,lbn.c0);f71=fma(f71*vec2f(inv1.w),lgn.c1,lbn.c1);f72=fma(f72*vec2f(inv1.w),lgn.c2,lbn.c2);f73=fma(f73*vec2f(inv1.w),lgn.c3,lbn.c3);f74=fma(f74*vec2f(inv1.w),lgn.c4,lbn.c4);f75=fma(f75*vec2f(inv1.w),lgn.c5,lbn.c5);
+  { let r = row0 + 8u * rg;
+    if (r + 0u < n) { let p = U.xo.y * 2u + (r + 0u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f00),vec2<f16>(f01)); X[p+8u]=vec4<f16>(vec2<f16>(f02),vec2<f16>(f03)); X[p+16u]=vec4<f16>(vec2<f16>(f04),vec2<f16>(f05)); }
+    if (r + 1u < n) { let p = U.xo.y * 2u + (r + 1u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f10),vec2<f16>(f11)); X[p+8u]=vec4<f16>(vec2<f16>(f12),vec2<f16>(f13)); X[p+16u]=vec4<f16>(vec2<f16>(f14),vec2<f16>(f15)); }
+    if (r + 2u < n) { let p = U.xo.y * 2u + (r + 2u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f20),vec2<f16>(f21)); X[p+8u]=vec4<f16>(vec2<f16>(f22),vec2<f16>(f23)); X[p+16u]=vec4<f16>(vec2<f16>(f24),vec2<f16>(f25)); }
+    if (r + 3u < n) { let p = U.xo.y * 2u + (r + 3u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f30),vec2<f16>(f31)); X[p+8u]=vec4<f16>(vec2<f16>(f32),vec2<f16>(f33)); X[p+16u]=vec4<f16>(vec2<f16>(f34),vec2<f16>(f35)); }
+    if (r + 4u < n) { let p = U.xo.y * 2u + (r + 4u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f40),vec2<f16>(f41)); X[p+8u]=vec4<f16>(vec2<f16>(f42),vec2<f16>(f43)); X[p+16u]=vec4<f16>(vec2<f16>(f44),vec2<f16>(f45)); }
+    if (r + 5u < n) { let p = U.xo.y * 2u + (r + 5u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f50),vec2<f16>(f51)); X[p+8u]=vec4<f16>(vec2<f16>(f52),vec2<f16>(f53)); X[p+16u]=vec4<f16>(vec2<f16>(f54),vec2<f16>(f55)); }
+    if (r + 6u < n) { let p = U.xo.y * 2u + (r + 6u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f60),vec2<f16>(f61)); X[p+8u]=vec4<f16>(vec2<f16>(f62),vec2<f16>(f63)); X[p+16u]=vec4<f16>(vec2<f16>(f64),vec2<f16>(f65)); }
+    if (r + 7u < n) { let p = U.xo.y * 2u + (r + 7u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f70),vec2<f16>(f71)); X[p+8u]=vec4<f16>(vec2<f16>(f72),vec2<f16>(f73)); X[p+16u]=vec4<f16>(vec2<f16>(f74),vec2<f16>(f75)); }
+  }
+}
 fn wp_ln_x_to_ta(w_ofs: u32, pb_ofs: u32, n2g_ofs: u32, n2b_ofs: u32, src_xofs: u32, dst_xofs: u32, row0: u32, count: u32, t: u32, rg: u32, cg: u32) {
-  let hp = mm_TA_f32(w_ofs, 24u, rg, cg);
-  let x0 = ffrag_add_x_bias(hp, src_xofs, pb_ofs, row0, count, rg, cg);
-  store_f(dst_xofs, x0, row0, count, rg, cg);
-  let y = layer_norm_f(x0, n2g_ofs, n2b_ofs, t, cg);
+  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
+  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
+  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
+  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
+  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
+  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
+  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
+  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
+  { var wb = w_ofs + cg; let wstride = 24u; let ws2 = 48u; let ws3 = 72u; let ws4 = 96u;
+      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
+      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
+      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
+      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
+      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
+      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
+      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
+      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
+      for (var k = 0u; k < 24u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 24u; k < 48u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 48u; k < 72u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 72u; k < 96u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+  }
+  { let b = load_w_row(pb_ofs, cg); let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = src_xofs + (r + 0u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f00+=v0.xy+b.c0; f01+=v0.zw+b.c1; f02+=v1.xy+b.c2; f03+=v1.zw+b.c3; f04+=v2.xy+b.c4; f05+=v2.zw+b.c5; } else { f00+=b.c0; f01+=b.c1; f02+=b.c2; f03+=b.c3; f04+=b.c4; f05+=b.c5; }
+    if (r + 1u < count) { let p = src_xofs + (r + 1u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f10+=v0.xy+b.c0; f11+=v0.zw+b.c1; f12+=v1.xy+b.c2; f13+=v1.zw+b.c3; f14+=v2.xy+b.c4; f15+=v2.zw+b.c5; } else { f10+=b.c0; f11+=b.c1; f12+=b.c2; f13+=b.c3; f14+=b.c4; f15+=b.c5; }
+    if (r + 2u < count) { let p = src_xofs + (r + 2u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f20+=v0.xy+b.c0; f21+=v0.zw+b.c1; f22+=v1.xy+b.c2; f23+=v1.zw+b.c3; f24+=v2.xy+b.c4; f25+=v2.zw+b.c5; } else { f20+=b.c0; f21+=b.c1; f22+=b.c2; f23+=b.c3; f24+=b.c4; f25+=b.c5; }
+    if (r + 3u < count) { let p = src_xofs + (r + 3u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f30+=v0.xy+b.c0; f31+=v0.zw+b.c1; f32+=v1.xy+b.c2; f33+=v1.zw+b.c3; f34+=v2.xy+b.c4; f35+=v2.zw+b.c5; } else { f30+=b.c0; f31+=b.c1; f32+=b.c2; f33+=b.c3; f34+=b.c4; f35+=b.c5; }
+    if (r + 4u < count) { let p = src_xofs + (r + 4u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f40+=v0.xy+b.c0; f41+=v0.zw+b.c1; f42+=v1.xy+b.c2; f43+=v1.zw+b.c3; f44+=v2.xy+b.c4; f45+=v2.zw+b.c5; } else { f40+=b.c0; f41+=b.c1; f42+=b.c2; f43+=b.c3; f44+=b.c4; f45+=b.c5; }
+    if (r + 5u < count) { let p = src_xofs + (r + 5u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f50+=v0.xy+b.c0; f51+=v0.zw+b.c1; f52+=v1.xy+b.c2; f53+=v1.zw+b.c3; f54+=v2.xy+b.c4; f55+=v2.zw+b.c5; } else { f50+=b.c0; f51+=b.c1; f52+=b.c2; f53+=b.c3; f54+=b.c4; f55+=b.c5; }
+    if (r + 6u < count) { let p = src_xofs + (r + 6u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f60+=v0.xy+b.c0; f61+=v0.zw+b.c1; f62+=v1.xy+b.c2; f63+=v1.zw+b.c3; f64+=v2.xy+b.c4; f65+=v2.zw+b.c5; } else { f60+=b.c0; f61+=b.c1; f62+=b.c2; f63+=b.c3; f64+=b.c4; f65+=b.c5; }
+    if (r + 7u < count) { let p = src_xofs + (r + 7u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f70+=v0.xy+b.c0; f71+=v0.zw+b.c1; f72+=v1.xy+b.c2; f73+=v1.zw+b.c3; f74+=v2.xy+b.c4; f75+=v2.zw+b.c5; } else { f70+=b.c0; f71+=b.c1; f72+=b.c2; f73+=b.c3; f74+=b.c4; f75+=b.c5; }
+  }
+  { let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = dst_xofs + (r + 0u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f00),vec2<f16>(f01)); X[p+8u]=vec4<f16>(vec2<f16>(f02),vec2<f16>(f03)); X[p+16u]=vec4<f16>(vec2<f16>(f04),vec2<f16>(f05)); }
+    if (r + 1u < count) { let p = dst_xofs + (r + 1u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f10),vec2<f16>(f11)); X[p+8u]=vec4<f16>(vec2<f16>(f12),vec2<f16>(f13)); X[p+16u]=vec4<f16>(vec2<f16>(f14),vec2<f16>(f15)); }
+    if (r + 2u < count) { let p = dst_xofs + (r + 2u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f20),vec2<f16>(f21)); X[p+8u]=vec4<f16>(vec2<f16>(f22),vec2<f16>(f23)); X[p+16u]=vec4<f16>(vec2<f16>(f24),vec2<f16>(f25)); }
+    if (r + 3u < count) { let p = dst_xofs + (r + 3u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f30),vec2<f16>(f31)); X[p+8u]=vec4<f16>(vec2<f16>(f32),vec2<f16>(f33)); X[p+16u]=vec4<f16>(vec2<f16>(f34),vec2<f16>(f35)); }
+    if (r + 4u < count) { let p = dst_xofs + (r + 4u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f40),vec2<f16>(f41)); X[p+8u]=vec4<f16>(vec2<f16>(f42),vec2<f16>(f43)); X[p+16u]=vec4<f16>(vec2<f16>(f44),vec2<f16>(f45)); }
+    if (r + 5u < count) { let p = dst_xofs + (r + 5u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f50),vec2<f16>(f51)); X[p+8u]=vec4<f16>(vec2<f16>(f52),vec2<f16>(f53)); X[p+16u]=vec4<f16>(vec2<f16>(f54),vec2<f16>(f55)); }
+    if (r + 6u < count) { let p = dst_xofs + (r + 6u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f60),vec2<f16>(f61)); X[p+8u]=vec4<f16>(vec2<f16>(f62),vec2<f16>(f63)); X[p+16u]=vec4<f16>(vec2<f16>(f64),vec2<f16>(f65)); }
+    if (r + 7u < count) { let p = dst_xofs + (r + 7u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f70),vec2<f16>(f71)); X[p+8u]=vec4<f16>(vec2<f16>(f72),vec2<f16>(f73)); X[p+16u]=vec4<f16>(vec2<f16>(f74),vec2<f16>(f75)); }
+  }
+  let rs_0 = (f00+f01+f02+f03+f04+f05);
+  let rs_1 = (f10+f11+f12+f13+f14+f15);
+  let rs_2 = (f20+f21+f22+f23+f24+f25);
+  let rs_3 = (f30+f31+f32+f33+f34+f35);
+  let rs_4 = (f40+f41+f42+f43+f44+f45);
+  let rs_5 = (f50+f51+f52+f53+f54+f55);
+  let rs_6 = (f60+f61+f62+f63+f64+f65);
+  let rs_7 = (f70+f71+f72+f73+f74+f75);
+  let m0 = rowsum8(vec4f(rs_0.x+rs_0.y, rs_1.x+rs_1.y, rs_2.x+rs_2.y, rs_3.x+rs_3.y), t) * (1.0 / 96.0);
+  let m1 = rowsum8(vec4f(rs_4.x+rs_4.y, rs_5.x+rs_5.y, rs_6.x+rs_6.y, rs_7.x+rs_7.y), t) * (1.0 / 96.0);
+  f00-=vec2f(m0.x);f01-=vec2f(m0.x);f02-=vec2f(m0.x);f03-=vec2f(m0.x);f04-=vec2f(m0.x);f05-=vec2f(m0.x);
+  f10-=vec2f(m0.y);f11-=vec2f(m0.y);f12-=vec2f(m0.y);f13-=vec2f(m0.y);f14-=vec2f(m0.y);f15-=vec2f(m0.y);
+  f20-=vec2f(m0.z);f21-=vec2f(m0.z);f22-=vec2f(m0.z);f23-=vec2f(m0.z);f24-=vec2f(m0.z);f25-=vec2f(m0.z);
+  f30-=vec2f(m0.w);f31-=vec2f(m0.w);f32-=vec2f(m0.w);f33-=vec2f(m0.w);f34-=vec2f(m0.w);f35-=vec2f(m0.w);
+  f40-=vec2f(m1.x);f41-=vec2f(m1.x);f42-=vec2f(m1.x);f43-=vec2f(m1.x);f44-=vec2f(m1.x);f45-=vec2f(m1.x);
+  f50-=vec2f(m1.y);f51-=vec2f(m1.y);f52-=vec2f(m1.y);f53-=vec2f(m1.y);f54-=vec2f(m1.y);f55-=vec2f(m1.y);
+  f60-=vec2f(m1.z);f61-=vec2f(m1.z);f62-=vec2f(m1.z);f63-=vec2f(m1.z);f64-=vec2f(m1.z);f65-=vec2f(m1.z);
+  f70-=vec2f(m1.w);f71-=vec2f(m1.w);f72-=vec2f(m1.w);f73-=vec2f(m1.w);f74-=vec2f(m1.w);f75-=vec2f(m1.w);
+  let q_0 = dot(f00,f00)+dot(f01,f01)+dot(f02,f02)+dot(f03,f03)+dot(f04,f04)+dot(f05,f05);
+  let q_1 = dot(f10,f10)+dot(f11,f11)+dot(f12,f12)+dot(f13,f13)+dot(f14,f14)+dot(f15,f15);
+  let q_2 = dot(f20,f20)+dot(f21,f21)+dot(f22,f22)+dot(f23,f23)+dot(f24,f24)+dot(f25,f25);
+  let q_3 = dot(f30,f30)+dot(f31,f31)+dot(f32,f32)+dot(f33,f33)+dot(f34,f34)+dot(f35,f35);
+  let q_4 = dot(f40,f40)+dot(f41,f41)+dot(f42,f42)+dot(f43,f43)+dot(f44,f44)+dot(f45,f45);
+  let q_5 = dot(f50,f50)+dot(f51,f51)+dot(f52,f52)+dot(f53,f53)+dot(f54,f54)+dot(f55,f55);
+  let q_6 = dot(f60,f60)+dot(f61,f61)+dot(f62,f62)+dot(f63,f63)+dot(f64,f64)+dot(f65,f65);
+  let q_7 = dot(f70,f70)+dot(f71,f71)+dot(f72,f72)+dot(f73,f73)+dot(f74,f74)+dot(f75,f75);
+  let inv0 = inverseSqrt(rowsum8(vec4f(q_0, q_1, q_2, q_3), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let inv1 = inverseSqrt(rowsum8(vec4f(q_4, q_5, q_6, q_7), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let lgn = load_w_row(n2g_ofs, cg); let lbn = load_w_row(n2b_ofs, cg);
+  f00=fma(f00*vec2f(inv0.x),lgn.c0,lbn.c0);f01=fma(f01*vec2f(inv0.x),lgn.c1,lbn.c1);f02=fma(f02*vec2f(inv0.x),lgn.c2,lbn.c2);f03=fma(f03*vec2f(inv0.x),lgn.c3,lbn.c3);f04=fma(f04*vec2f(inv0.x),lgn.c4,lbn.c4);f05=fma(f05*vec2f(inv0.x),lgn.c5,lbn.c5);
+  f10=fma(f10*vec2f(inv0.y),lgn.c0,lbn.c0);f11=fma(f11*vec2f(inv0.y),lgn.c1,lbn.c1);f12=fma(f12*vec2f(inv0.y),lgn.c2,lbn.c2);f13=fma(f13*vec2f(inv0.y),lgn.c3,lbn.c3);f14=fma(f14*vec2f(inv0.y),lgn.c4,lbn.c4);f15=fma(f15*vec2f(inv0.y),lgn.c5,lbn.c5);
+  f20=fma(f20*vec2f(inv0.z),lgn.c0,lbn.c0);f21=fma(f21*vec2f(inv0.z),lgn.c1,lbn.c1);f22=fma(f22*vec2f(inv0.z),lgn.c2,lbn.c2);f23=fma(f23*vec2f(inv0.z),lgn.c3,lbn.c3);f24=fma(f24*vec2f(inv0.z),lgn.c4,lbn.c4);f25=fma(f25*vec2f(inv0.z),lgn.c5,lbn.c5);
+  f30=fma(f30*vec2f(inv0.w),lgn.c0,lbn.c0);f31=fma(f31*vec2f(inv0.w),lgn.c1,lbn.c1);f32=fma(f32*vec2f(inv0.w),lgn.c2,lbn.c2);f33=fma(f33*vec2f(inv0.w),lgn.c3,lbn.c3);f34=fma(f34*vec2f(inv0.w),lgn.c4,lbn.c4);f35=fma(f35*vec2f(inv0.w),lgn.c5,lbn.c5);
+  f40=fma(f40*vec2f(inv1.x),lgn.c0,lbn.c0);f41=fma(f41*vec2f(inv1.x),lgn.c1,lbn.c1);f42=fma(f42*vec2f(inv1.x),lgn.c2,lbn.c2);f43=fma(f43*vec2f(inv1.x),lgn.c3,lbn.c3);f44=fma(f44*vec2f(inv1.x),lgn.c4,lbn.c4);f45=fma(f45*vec2f(inv1.x),lgn.c5,lbn.c5);
+  f50=fma(f50*vec2f(inv1.y),lgn.c0,lbn.c0);f51=fma(f51*vec2f(inv1.y),lgn.c1,lbn.c1);f52=fma(f52*vec2f(inv1.y),lgn.c2,lbn.c2);f53=fma(f53*vec2f(inv1.y),lgn.c3,lbn.c3);f54=fma(f54*vec2f(inv1.y),lgn.c4,lbn.c4);f55=fma(f55*vec2f(inv1.y),lgn.c5,lbn.c5);
+  f60=fma(f60*vec2f(inv1.z),lgn.c0,lbn.c0);f61=fma(f61*vec2f(inv1.z),lgn.c1,lbn.c1);f62=fma(f62*vec2f(inv1.z),lgn.c2,lbn.c2);f63=fma(f63*vec2f(inv1.z),lgn.c3,lbn.c3);f64=fma(f64*vec2f(inv1.z),lgn.c4,lbn.c4);f65=fma(f65*vec2f(inv1.z),lgn.c5,lbn.c5);
+  f70=fma(f70*vec2f(inv1.w),lgn.c0,lbn.c0);f71=fma(f71*vec2f(inv1.w),lgn.c1,lbn.c1);f72=fma(f72*vec2f(inv1.w),lgn.c2,lbn.c2);f73=fma(f73*vec2f(inv1.w),lgn.c3,lbn.c3);f74=fma(f74*vec2f(inv1.w),lgn.c4,lbn.c4);f75=fma(f75*vec2f(inv1.w),lgn.c5,lbn.c5);
   workgroupBarrier();
-  put_TA_f(y, rg, cg);
+  { let c0 = 4u * cg; let c1 = 32u + c0; let c2 = 64u + c0;
+    TA[(c0+0u)*4u+rg] = H8(vec2<f16>(f16(f00.x),f16(f10.x)),vec2<f16>(f16(f20.x),f16(f30.x)),vec2<f16>(f16(f40.x),f16(f50.x)),vec2<f16>(f16(f60.x),f16(f70.x)));
+    TA[(c0+1u)*4u+rg] = H8(vec2<f16>(f16(f00.y),f16(f10.y)),vec2<f16>(f16(f20.y),f16(f30.y)),vec2<f16>(f16(f40.y),f16(f50.y)),vec2<f16>(f16(f60.y),f16(f70.y)));
+    TA[(c0+2u)*4u+rg] = H8(vec2<f16>(f16(f01.x),f16(f11.x)),vec2<f16>(f16(f21.x),f16(f31.x)),vec2<f16>(f16(f41.x),f16(f51.x)),vec2<f16>(f16(f61.x),f16(f71.x)));
+    TA[(c0+3u)*4u+rg] = H8(vec2<f16>(f16(f01.y),f16(f11.y)),vec2<f16>(f16(f21.y),f16(f31.y)),vec2<f16>(f16(f41.y),f16(f51.y)),vec2<f16>(f16(f61.y),f16(f71.y)));
+    TA[(c1+0u)*4u+rg] = H8(vec2<f16>(f16(f02.x),f16(f12.x)),vec2<f16>(f16(f22.x),f16(f32.x)),vec2<f16>(f16(f42.x),f16(f52.x)),vec2<f16>(f16(f62.x),f16(f72.x)));
+    TA[(c1+1u)*4u+rg] = H8(vec2<f16>(f16(f02.y),f16(f12.y)),vec2<f16>(f16(f22.y),f16(f32.y)),vec2<f16>(f16(f42.y),f16(f52.y)),vec2<f16>(f16(f62.y),f16(f72.y)));
+    TA[(c1+2u)*4u+rg] = H8(vec2<f16>(f16(f03.x),f16(f13.x)),vec2<f16>(f16(f23.x),f16(f33.x)),vec2<f16>(f16(f43.x),f16(f53.x)),vec2<f16>(f16(f63.x),f16(f73.x)));
+    TA[(c1+3u)*4u+rg] = H8(vec2<f16>(f16(f03.y),f16(f13.y)),vec2<f16>(f16(f23.y),f16(f33.y)),vec2<f16>(f16(f43.y),f16(f53.y)),vec2<f16>(f16(f63.y),f16(f73.y)));
+    TA[(c2+0u)*4u+rg] = H8(vec2<f16>(f16(f04.x),f16(f14.x)),vec2<f16>(f16(f24.x),f16(f34.x)),vec2<f16>(f16(f44.x),f16(f54.x)),vec2<f16>(f16(f64.x),f16(f74.x)));
+    TA[(c2+1u)*4u+rg] = H8(vec2<f16>(f16(f04.y),f16(f14.y)),vec2<f16>(f16(f24.y),f16(f34.y)),vec2<f16>(f16(f44.y),f16(f54.y)),vec2<f16>(f16(f64.y),f16(f74.y)));
+    TA[(c2+2u)*4u+rg] = H8(vec2<f16>(f16(f05.x),f16(f15.x)),vec2<f16>(f16(f25.x),f16(f35.x)),vec2<f16>(f16(f45.x),f16(f55.x)),vec2<f16>(f16(f65.x),f16(f75.x)));
+    TA[(c2+3u)*4u+rg] = H8(vec2<f16>(f16(f05.y),f16(f15.y)),vec2<f16>(f16(f25.y),f16(f35.y)),vec2<f16>(f16(f45.y),f16(f55.y)),vec2<f16>(f16(f65.y),f16(f75.y)));
+  }
 }
 fn wp_ln_c_to_ta(w_ofs: u32, pb_ofs: u32, n2g_ofs: u32, n2b_ofs: u32, src_cofs: u32, dst_cofs: u32, row0: u32, count: u32, t: u32, rg: u32, cg: u32) {
-  let hp = mm_TA_f32(w_ofs, 24u, rg, cg);
-  let x0 = ffrag_add_c_bias(hp, src_cofs, pb_ofs, row0, count, rg, cg);
-  store_c_f(dst_cofs, x0, row0, count, rg, cg);
-  let y = layer_norm_f(x0, n2g_ofs, n2b_ofs, t, cg);
+  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
+  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
+  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
+  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
+  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
+  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
+  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
+  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
+  { var wb = w_ofs + cg; let wstride = 24u; let ws2 = 48u; let ws3 = 72u; let ws4 = 96u;
+      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
+      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
+      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
+      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
+      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
+      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
+      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
+      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
+      for (var k = 0u; k < 24u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 24u; k < 48u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 48u; k < 72u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 72u; k < 96u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+  }
+  { let b = load_w_row(pb_ofs, cg); let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = src_cofs + (r + 0u) * 48u + 2u * cg; f00+=C[p]+b.c0; f01+=C[p+1u]+b.c1; f02+=C[p+16u]+b.c2; f03+=C[p+17u]+b.c3; f04+=C[p+32u]+b.c4; f05+=C[p+33u]+b.c5; } else { f00+=b.c0; f01+=b.c1; f02+=b.c2; f03+=b.c3; f04+=b.c4; f05+=b.c5; }
+    if (r + 1u < count) { let p = src_cofs + (r + 1u) * 48u + 2u * cg; f10+=C[p]+b.c0; f11+=C[p+1u]+b.c1; f12+=C[p+16u]+b.c2; f13+=C[p+17u]+b.c3; f14+=C[p+32u]+b.c4; f15+=C[p+33u]+b.c5; } else { f10+=b.c0; f11+=b.c1; f12+=b.c2; f13+=b.c3; f14+=b.c4; f15+=b.c5; }
+    if (r + 2u < count) { let p = src_cofs + (r + 2u) * 48u + 2u * cg; f20+=C[p]+b.c0; f21+=C[p+1u]+b.c1; f22+=C[p+16u]+b.c2; f23+=C[p+17u]+b.c3; f24+=C[p+32u]+b.c4; f25+=C[p+33u]+b.c5; } else { f20+=b.c0; f21+=b.c1; f22+=b.c2; f23+=b.c3; f24+=b.c4; f25+=b.c5; }
+    if (r + 3u < count) { let p = src_cofs + (r + 3u) * 48u + 2u * cg; f30+=C[p]+b.c0; f31+=C[p+1u]+b.c1; f32+=C[p+16u]+b.c2; f33+=C[p+17u]+b.c3; f34+=C[p+32u]+b.c4; f35+=C[p+33u]+b.c5; } else { f30+=b.c0; f31+=b.c1; f32+=b.c2; f33+=b.c3; f34+=b.c4; f35+=b.c5; }
+    if (r + 4u < count) { let p = src_cofs + (r + 4u) * 48u + 2u * cg; f40+=C[p]+b.c0; f41+=C[p+1u]+b.c1; f42+=C[p+16u]+b.c2; f43+=C[p+17u]+b.c3; f44+=C[p+32u]+b.c4; f45+=C[p+33u]+b.c5; } else { f40+=b.c0; f41+=b.c1; f42+=b.c2; f43+=b.c3; f44+=b.c4; f45+=b.c5; }
+    if (r + 5u < count) { let p = src_cofs + (r + 5u) * 48u + 2u * cg; f50+=C[p]+b.c0; f51+=C[p+1u]+b.c1; f52+=C[p+16u]+b.c2; f53+=C[p+17u]+b.c3; f54+=C[p+32u]+b.c4; f55+=C[p+33u]+b.c5; } else { f50+=b.c0; f51+=b.c1; f52+=b.c2; f53+=b.c3; f54+=b.c4; f55+=b.c5; }
+    if (r + 6u < count) { let p = src_cofs + (r + 6u) * 48u + 2u * cg; f60+=C[p]+b.c0; f61+=C[p+1u]+b.c1; f62+=C[p+16u]+b.c2; f63+=C[p+17u]+b.c3; f64+=C[p+32u]+b.c4; f65+=C[p+33u]+b.c5; } else { f60+=b.c0; f61+=b.c1; f62+=b.c2; f63+=b.c3; f64+=b.c4; f65+=b.c5; }
+    if (r + 7u < count) { let p = src_cofs + (r + 7u) * 48u + 2u * cg; f70+=C[p]+b.c0; f71+=C[p+1u]+b.c1; f72+=C[p+16u]+b.c2; f73+=C[p+17u]+b.c3; f74+=C[p+32u]+b.c4; f75+=C[p+33u]+b.c5; } else { f70+=b.c0; f71+=b.c1; f72+=b.c2; f73+=b.c3; f74+=b.c4; f75+=b.c5; }
+  }
+  { let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = dst_cofs + (r + 0u) * 48u + 2u * cg; C[p]=f00; C[p+1u]=f01; C[p+16u]=f02; C[p+17u]=f03; C[p+32u]=f04; C[p+33u]=f05; }
+    if (r + 1u < count) { let p = dst_cofs + (r + 1u) * 48u + 2u * cg; C[p]=f10; C[p+1u]=f11; C[p+16u]=f12; C[p+17u]=f13; C[p+32u]=f14; C[p+33u]=f15; }
+    if (r + 2u < count) { let p = dst_cofs + (r + 2u) * 48u + 2u * cg; C[p]=f20; C[p+1u]=f21; C[p+16u]=f22; C[p+17u]=f23; C[p+32u]=f24; C[p+33u]=f25; }
+    if (r + 3u < count) { let p = dst_cofs + (r + 3u) * 48u + 2u * cg; C[p]=f30; C[p+1u]=f31; C[p+16u]=f32; C[p+17u]=f33; C[p+32u]=f34; C[p+33u]=f35; }
+    if (r + 4u < count) { let p = dst_cofs + (r + 4u) * 48u + 2u * cg; C[p]=f40; C[p+1u]=f41; C[p+16u]=f42; C[p+17u]=f43; C[p+32u]=f44; C[p+33u]=f45; }
+    if (r + 5u < count) { let p = dst_cofs + (r + 5u) * 48u + 2u * cg; C[p]=f50; C[p+1u]=f51; C[p+16u]=f52; C[p+17u]=f53; C[p+32u]=f54; C[p+33u]=f55; }
+    if (r + 6u < count) { let p = dst_cofs + (r + 6u) * 48u + 2u * cg; C[p]=f60; C[p+1u]=f61; C[p+16u]=f62; C[p+17u]=f63; C[p+32u]=f64; C[p+33u]=f65; }
+    if (r + 7u < count) { let p = dst_cofs + (r + 7u) * 48u + 2u * cg; C[p]=f70; C[p+1u]=f71; C[p+16u]=f72; C[p+17u]=f73; C[p+32u]=f74; C[p+33u]=f75; }
+  }
+  let rs_0 = (f00+f01+f02+f03+f04+f05);
+  let rs_1 = (f10+f11+f12+f13+f14+f15);
+  let rs_2 = (f20+f21+f22+f23+f24+f25);
+  let rs_3 = (f30+f31+f32+f33+f34+f35);
+  let rs_4 = (f40+f41+f42+f43+f44+f45);
+  let rs_5 = (f50+f51+f52+f53+f54+f55);
+  let rs_6 = (f60+f61+f62+f63+f64+f65);
+  let rs_7 = (f70+f71+f72+f73+f74+f75);
+  let m0 = rowsum8(vec4f(rs_0.x+rs_0.y, rs_1.x+rs_1.y, rs_2.x+rs_2.y, rs_3.x+rs_3.y), t) * (1.0 / 96.0);
+  let m1 = rowsum8(vec4f(rs_4.x+rs_4.y, rs_5.x+rs_5.y, rs_6.x+rs_6.y, rs_7.x+rs_7.y), t) * (1.0 / 96.0);
+  f00-=vec2f(m0.x);f01-=vec2f(m0.x);f02-=vec2f(m0.x);f03-=vec2f(m0.x);f04-=vec2f(m0.x);f05-=vec2f(m0.x);
+  f10-=vec2f(m0.y);f11-=vec2f(m0.y);f12-=vec2f(m0.y);f13-=vec2f(m0.y);f14-=vec2f(m0.y);f15-=vec2f(m0.y);
+  f20-=vec2f(m0.z);f21-=vec2f(m0.z);f22-=vec2f(m0.z);f23-=vec2f(m0.z);f24-=vec2f(m0.z);f25-=vec2f(m0.z);
+  f30-=vec2f(m0.w);f31-=vec2f(m0.w);f32-=vec2f(m0.w);f33-=vec2f(m0.w);f34-=vec2f(m0.w);f35-=vec2f(m0.w);
+  f40-=vec2f(m1.x);f41-=vec2f(m1.x);f42-=vec2f(m1.x);f43-=vec2f(m1.x);f44-=vec2f(m1.x);f45-=vec2f(m1.x);
+  f50-=vec2f(m1.y);f51-=vec2f(m1.y);f52-=vec2f(m1.y);f53-=vec2f(m1.y);f54-=vec2f(m1.y);f55-=vec2f(m1.y);
+  f60-=vec2f(m1.z);f61-=vec2f(m1.z);f62-=vec2f(m1.z);f63-=vec2f(m1.z);f64-=vec2f(m1.z);f65-=vec2f(m1.z);
+  f70-=vec2f(m1.w);f71-=vec2f(m1.w);f72-=vec2f(m1.w);f73-=vec2f(m1.w);f74-=vec2f(m1.w);f75-=vec2f(m1.w);
+  let q_0 = dot(f00,f00)+dot(f01,f01)+dot(f02,f02)+dot(f03,f03)+dot(f04,f04)+dot(f05,f05);
+  let q_1 = dot(f10,f10)+dot(f11,f11)+dot(f12,f12)+dot(f13,f13)+dot(f14,f14)+dot(f15,f15);
+  let q_2 = dot(f20,f20)+dot(f21,f21)+dot(f22,f22)+dot(f23,f23)+dot(f24,f24)+dot(f25,f25);
+  let q_3 = dot(f30,f30)+dot(f31,f31)+dot(f32,f32)+dot(f33,f33)+dot(f34,f34)+dot(f35,f35);
+  let q_4 = dot(f40,f40)+dot(f41,f41)+dot(f42,f42)+dot(f43,f43)+dot(f44,f44)+dot(f45,f45);
+  let q_5 = dot(f50,f50)+dot(f51,f51)+dot(f52,f52)+dot(f53,f53)+dot(f54,f54)+dot(f55,f55);
+  let q_6 = dot(f60,f60)+dot(f61,f61)+dot(f62,f62)+dot(f63,f63)+dot(f64,f64)+dot(f65,f65);
+  let q_7 = dot(f70,f70)+dot(f71,f71)+dot(f72,f72)+dot(f73,f73)+dot(f74,f74)+dot(f75,f75);
+  let inv0 = inverseSqrt(rowsum8(vec4f(q_0, q_1, q_2, q_3), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let inv1 = inverseSqrt(rowsum8(vec4f(q_4, q_5, q_6, q_7), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let lgn = load_w_row(n2g_ofs, cg); let lbn = load_w_row(n2b_ofs, cg);
+  f00=fma(f00*vec2f(inv0.x),lgn.c0,lbn.c0);f01=fma(f01*vec2f(inv0.x),lgn.c1,lbn.c1);f02=fma(f02*vec2f(inv0.x),lgn.c2,lbn.c2);f03=fma(f03*vec2f(inv0.x),lgn.c3,lbn.c3);f04=fma(f04*vec2f(inv0.x),lgn.c4,lbn.c4);f05=fma(f05*vec2f(inv0.x),lgn.c5,lbn.c5);
+  f10=fma(f10*vec2f(inv0.y),lgn.c0,lbn.c0);f11=fma(f11*vec2f(inv0.y),lgn.c1,lbn.c1);f12=fma(f12*vec2f(inv0.y),lgn.c2,lbn.c2);f13=fma(f13*vec2f(inv0.y),lgn.c3,lbn.c3);f14=fma(f14*vec2f(inv0.y),lgn.c4,lbn.c4);f15=fma(f15*vec2f(inv0.y),lgn.c5,lbn.c5);
+  f20=fma(f20*vec2f(inv0.z),lgn.c0,lbn.c0);f21=fma(f21*vec2f(inv0.z),lgn.c1,lbn.c1);f22=fma(f22*vec2f(inv0.z),lgn.c2,lbn.c2);f23=fma(f23*vec2f(inv0.z),lgn.c3,lbn.c3);f24=fma(f24*vec2f(inv0.z),lgn.c4,lbn.c4);f25=fma(f25*vec2f(inv0.z),lgn.c5,lbn.c5);
+  f30=fma(f30*vec2f(inv0.w),lgn.c0,lbn.c0);f31=fma(f31*vec2f(inv0.w),lgn.c1,lbn.c1);f32=fma(f32*vec2f(inv0.w),lgn.c2,lbn.c2);f33=fma(f33*vec2f(inv0.w),lgn.c3,lbn.c3);f34=fma(f34*vec2f(inv0.w),lgn.c4,lbn.c4);f35=fma(f35*vec2f(inv0.w),lgn.c5,lbn.c5);
+  f40=fma(f40*vec2f(inv1.x),lgn.c0,lbn.c0);f41=fma(f41*vec2f(inv1.x),lgn.c1,lbn.c1);f42=fma(f42*vec2f(inv1.x),lgn.c2,lbn.c2);f43=fma(f43*vec2f(inv1.x),lgn.c3,lbn.c3);f44=fma(f44*vec2f(inv1.x),lgn.c4,lbn.c4);f45=fma(f45*vec2f(inv1.x),lgn.c5,lbn.c5);
+  f50=fma(f50*vec2f(inv1.y),lgn.c0,lbn.c0);f51=fma(f51*vec2f(inv1.y),lgn.c1,lbn.c1);f52=fma(f52*vec2f(inv1.y),lgn.c2,lbn.c2);f53=fma(f53*vec2f(inv1.y),lgn.c3,lbn.c3);f54=fma(f54*vec2f(inv1.y),lgn.c4,lbn.c4);f55=fma(f55*vec2f(inv1.y),lgn.c5,lbn.c5);
+  f60=fma(f60*vec2f(inv1.z),lgn.c0,lbn.c0);f61=fma(f61*vec2f(inv1.z),lgn.c1,lbn.c1);f62=fma(f62*vec2f(inv1.z),lgn.c2,lbn.c2);f63=fma(f63*vec2f(inv1.z),lgn.c3,lbn.c3);f64=fma(f64*vec2f(inv1.z),lgn.c4,lbn.c4);f65=fma(f65*vec2f(inv1.z),lgn.c5,lbn.c5);
+  f70=fma(f70*vec2f(inv1.w),lgn.c0,lbn.c0);f71=fma(f71*vec2f(inv1.w),lgn.c1,lbn.c1);f72=fma(f72*vec2f(inv1.w),lgn.c2,lbn.c2);f73=fma(f73*vec2f(inv1.w),lgn.c3,lbn.c3);f74=fma(f74*vec2f(inv1.w),lgn.c4,lbn.c4);f75=fma(f75*vec2f(inv1.w),lgn.c5,lbn.c5);
   workgroupBarrier();
-  put_TA_f(y, rg, cg);
+  { let c0 = 4u * cg; let c1 = 32u + c0; let c2 = 64u + c0;
+    TA[(c0+0u)*4u+rg] = H8(vec2<f16>(f16(f00.x),f16(f10.x)),vec2<f16>(f16(f20.x),f16(f30.x)),vec2<f16>(f16(f40.x),f16(f50.x)),vec2<f16>(f16(f60.x),f16(f70.x)));
+    TA[(c0+1u)*4u+rg] = H8(vec2<f16>(f16(f00.y),f16(f10.y)),vec2<f16>(f16(f20.y),f16(f30.y)),vec2<f16>(f16(f40.y),f16(f50.y)),vec2<f16>(f16(f60.y),f16(f70.y)));
+    TA[(c0+2u)*4u+rg] = H8(vec2<f16>(f16(f01.x),f16(f11.x)),vec2<f16>(f16(f21.x),f16(f31.x)),vec2<f16>(f16(f41.x),f16(f51.x)),vec2<f16>(f16(f61.x),f16(f71.x)));
+    TA[(c0+3u)*4u+rg] = H8(vec2<f16>(f16(f01.y),f16(f11.y)),vec2<f16>(f16(f21.y),f16(f31.y)),vec2<f16>(f16(f41.y),f16(f51.y)),vec2<f16>(f16(f61.y),f16(f71.y)));
+    TA[(c1+0u)*4u+rg] = H8(vec2<f16>(f16(f02.x),f16(f12.x)),vec2<f16>(f16(f22.x),f16(f32.x)),vec2<f16>(f16(f42.x),f16(f52.x)),vec2<f16>(f16(f62.x),f16(f72.x)));
+    TA[(c1+1u)*4u+rg] = H8(vec2<f16>(f16(f02.y),f16(f12.y)),vec2<f16>(f16(f22.y),f16(f32.y)),vec2<f16>(f16(f42.y),f16(f52.y)),vec2<f16>(f16(f62.y),f16(f72.y)));
+    TA[(c1+2u)*4u+rg] = H8(vec2<f16>(f16(f03.x),f16(f13.x)),vec2<f16>(f16(f23.x),f16(f33.x)),vec2<f16>(f16(f43.x),f16(f53.x)),vec2<f16>(f16(f63.x),f16(f73.x)));
+    TA[(c1+3u)*4u+rg] = H8(vec2<f16>(f16(f03.y),f16(f13.y)),vec2<f16>(f16(f23.y),f16(f33.y)),vec2<f16>(f16(f43.y),f16(f53.y)),vec2<f16>(f16(f63.y),f16(f73.y)));
+    TA[(c2+0u)*4u+rg] = H8(vec2<f16>(f16(f04.x),f16(f14.x)),vec2<f16>(f16(f24.x),f16(f34.x)),vec2<f16>(f16(f44.x),f16(f54.x)),vec2<f16>(f16(f64.x),f16(f74.x)));
+    TA[(c2+1u)*4u+rg] = H8(vec2<f16>(f16(f04.y),f16(f14.y)),vec2<f16>(f16(f24.y),f16(f34.y)),vec2<f16>(f16(f44.y),f16(f54.y)),vec2<f16>(f16(f64.y),f16(f74.y)));
+    TA[(c2+2u)*4u+rg] = H8(vec2<f16>(f16(f05.x),f16(f15.x)),vec2<f16>(f16(f25.x),f16(f35.x)),vec2<f16>(f16(f45.x),f16(f55.x)),vec2<f16>(f16(f65.x),f16(f75.x)));
+    TA[(c2+3u)*4u+rg] = H8(vec2<f16>(f16(f05.y),f16(f15.y)),vec2<f16>(f16(f25.y),f16(f35.y)),vec2<f16>(f16(f45.y),f16(f55.y)),vec2<f16>(f16(f65.y),f16(f75.y)));
+  }
+}
+fn back_c_store(w_ofs: u32, b_ofs: u32, dst_cofs: u32, row0: u32, count: u32, rg: u32, cg: u32) {
+  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
+  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
+  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
+  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
+  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
+  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
+  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
+  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
+  { var wb = w_ofs + cg; let wstride = 24u; let ws2 = 48u; let ws3 = 72u; let ws4 = 96u;
+      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
+      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
+      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
+      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
+      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
+      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
+      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
+      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
+      for (var k = 0u; k < 24u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 24u; k < 48u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 48u; k < 72u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 72u; k < 96u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+  }
+  { let b = load_w_row(b_ofs, cg);
+    f00+=b.c0;f01+=b.c1;f02+=b.c2;f03+=b.c3;f04+=b.c4;f05+=b.c5;
+    f10+=b.c0;f11+=b.c1;f12+=b.c2;f13+=b.c3;f14+=b.c4;f15+=b.c5;
+    f20+=b.c0;f21+=b.c1;f22+=b.c2;f23+=b.c3;f24+=b.c4;f25+=b.c5;
+    f30+=b.c0;f31+=b.c1;f32+=b.c2;f33+=b.c3;f34+=b.c4;f35+=b.c5;
+    f40+=b.c0;f41+=b.c1;f42+=b.c2;f43+=b.c3;f44+=b.c4;f45+=b.c5;
+    f50+=b.c0;f51+=b.c1;f52+=b.c2;f53+=b.c3;f54+=b.c4;f55+=b.c5;
+    f60+=b.c0;f61+=b.c1;f62+=b.c2;f63+=b.c3;f64+=b.c4;f65+=b.c5;
+    f70+=b.c0;f71+=b.c1;f72+=b.c2;f73+=b.c3;f74+=b.c4;f75+=b.c5;
+  }
+  { let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = dst_cofs + (r + 0u) * 48u + 2u * cg; C[p]=f00; C[p+1u]=f01; C[p+16u]=f02; C[p+17u]=f03; C[p+32u]=f04; C[p+33u]=f05; }
+    if (r + 1u < count) { let p = dst_cofs + (r + 1u) * 48u + 2u * cg; C[p]=f10; C[p+1u]=f11; C[p+16u]=f12; C[p+17u]=f13; C[p+32u]=f14; C[p+33u]=f15; }
+    if (r + 2u < count) { let p = dst_cofs + (r + 2u) * 48u + 2u * cg; C[p]=f20; C[p+1u]=f21; C[p+16u]=f22; C[p+17u]=f23; C[p+32u]=f24; C[p+33u]=f25; }
+    if (r + 3u < count) { let p = dst_cofs + (r + 3u) * 48u + 2u * cg; C[p]=f30; C[p+1u]=f31; C[p+16u]=f32; C[p+17u]=f33; C[p+32u]=f34; C[p+33u]=f35; }
+    if (r + 4u < count) { let p = dst_cofs + (r + 4u) * 48u + 2u * cg; C[p]=f40; C[p+1u]=f41; C[p+16u]=f42; C[p+17u]=f43; C[p+32u]=f44; C[p+33u]=f45; }
+    if (r + 5u < count) { let p = dst_cofs + (r + 5u) * 48u + 2u * cg; C[p]=f50; C[p+1u]=f51; C[p+16u]=f52; C[p+17u]=f53; C[p+32u]=f54; C[p+33u]=f55; }
+    if (r + 6u < count) { let p = dst_cofs + (r + 6u) * 48u + 2u * cg; C[p]=f60; C[p+1u]=f61; C[p+16u]=f62; C[p+17u]=f63; C[p+32u]=f64; C[p+33u]=f65; }
+    if (r + 7u < count) { let p = dst_cofs + (r + 7u) * 48u + 2u * cg; C[p]=f70; C[p+1u]=f71; C[p+16u]=f72; C[p+17u]=f73; C[p+32u]=f74; C[p+33u]=f75; }
+  }
 }
 fn block_mlp_store_x(b: u32, xofs: u32, row0: u32, count: u32, rg: u32, cg: u32) {
   let o1 = U.blk[3u * b + 1u]; let o2 = U.blk[3u * b + 2u];
@@ -1903,16 +2948,26 @@ fn block_mlp_store_x(b: u32, xofs: u32, row0: u32, count: u32, rg: u32, cg: u32)
     }
     workgroupBarrier();
   }
-  let b2 = load_w_row(o2.y, cg);
-  let r = row0 + 8u * rg;
-  store_half_row(xofs, r + 0u, count, cg, frow_add_x_b(FRow(f00,f01,f02,f03,f04,f05), xofs, r + 0u, count, cg, b2));
-  store_half_row(xofs, r + 1u, count, cg, frow_add_x_b(FRow(f10,f11,f12,f13,f14,f15), xofs, r + 1u, count, cg, b2));
-  store_half_row(xofs, r + 2u, count, cg, frow_add_x_b(FRow(f20,f21,f22,f23,f24,f25), xofs, r + 2u, count, cg, b2));
-  store_half_row(xofs, r + 3u, count, cg, frow_add_x_b(FRow(f30,f31,f32,f33,f34,f35), xofs, r + 3u, count, cg, b2));
-  store_half_row(xofs, r + 4u, count, cg, frow_add_x_b(FRow(f40,f41,f42,f43,f44,f45), xofs, r + 4u, count, cg, b2));
-  store_half_row(xofs, r + 5u, count, cg, frow_add_x_b(FRow(f50,f51,f52,f53,f54,f55), xofs, r + 5u, count, cg, b2));
-  store_half_row(xofs, r + 6u, count, cg, frow_add_x_b(FRow(f60,f61,f62,f63,f64,f65), xofs, r + 6u, count, cg, b2));
-  store_half_row(xofs, r + 7u, count, cg, frow_add_x_b(FRow(f70,f71,f72,f73,f74,f75), xofs, r + 7u, count, cg, b2));
+  { let b = load_w_row(o2.y, cg); let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = xofs + (r + 0u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f00+=v0.xy+b.c0; f01+=v0.zw+b.c1; f02+=v1.xy+b.c2; f03+=v1.zw+b.c3; f04+=v2.xy+b.c4; f05+=v2.zw+b.c5; } else { f00+=b.c0; f01+=b.c1; f02+=b.c2; f03+=b.c3; f04+=b.c4; f05+=b.c5; }
+    if (r + 1u < count) { let p = xofs + (r + 1u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f10+=v0.xy+b.c0; f11+=v0.zw+b.c1; f12+=v1.xy+b.c2; f13+=v1.zw+b.c3; f14+=v2.xy+b.c4; f15+=v2.zw+b.c5; } else { f10+=b.c0; f11+=b.c1; f12+=b.c2; f13+=b.c3; f14+=b.c4; f15+=b.c5; }
+    if (r + 2u < count) { let p = xofs + (r + 2u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f20+=v0.xy+b.c0; f21+=v0.zw+b.c1; f22+=v1.xy+b.c2; f23+=v1.zw+b.c3; f24+=v2.xy+b.c4; f25+=v2.zw+b.c5; } else { f20+=b.c0; f21+=b.c1; f22+=b.c2; f23+=b.c3; f24+=b.c4; f25+=b.c5; }
+    if (r + 3u < count) { let p = xofs + (r + 3u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f30+=v0.xy+b.c0; f31+=v0.zw+b.c1; f32+=v1.xy+b.c2; f33+=v1.zw+b.c3; f34+=v2.xy+b.c4; f35+=v2.zw+b.c5; } else { f30+=b.c0; f31+=b.c1; f32+=b.c2; f33+=b.c3; f34+=b.c4; f35+=b.c5; }
+    if (r + 4u < count) { let p = xofs + (r + 4u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f40+=v0.xy+b.c0; f41+=v0.zw+b.c1; f42+=v1.xy+b.c2; f43+=v1.zw+b.c3; f44+=v2.xy+b.c4; f45+=v2.zw+b.c5; } else { f40+=b.c0; f41+=b.c1; f42+=b.c2; f43+=b.c3; f44+=b.c4; f45+=b.c5; }
+    if (r + 5u < count) { let p = xofs + (r + 5u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f50+=v0.xy+b.c0; f51+=v0.zw+b.c1; f52+=v1.xy+b.c2; f53+=v1.zw+b.c3; f54+=v2.xy+b.c4; f55+=v2.zw+b.c5; } else { f50+=b.c0; f51+=b.c1; f52+=b.c2; f53+=b.c3; f54+=b.c4; f55+=b.c5; }
+    if (r + 6u < count) { let p = xofs + (r + 6u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f60+=v0.xy+b.c0; f61+=v0.zw+b.c1; f62+=v1.xy+b.c2; f63+=v1.zw+b.c3; f64+=v2.xy+b.c4; f65+=v2.zw+b.c5; } else { f60+=b.c0; f61+=b.c1; f62+=b.c2; f63+=b.c3; f64+=b.c4; f65+=b.c5; }
+    if (r + 7u < count) { let p = xofs + (r + 7u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f70+=v0.xy+b.c0; f71+=v0.zw+b.c1; f72+=v1.xy+b.c2; f73+=v1.zw+b.c3; f74+=v2.xy+b.c4; f75+=v2.zw+b.c5; } else { f70+=b.c0; f71+=b.c1; f72+=b.c2; f73+=b.c3; f74+=b.c4; f75+=b.c5; }
+  }
+  { let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = xofs + (r + 0u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f00),vec2<f16>(f01)); X[p+8u]=vec4<f16>(vec2<f16>(f02),vec2<f16>(f03)); X[p+16u]=vec4<f16>(vec2<f16>(f04),vec2<f16>(f05)); }
+    if (r + 1u < count) { let p = xofs + (r + 1u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f10),vec2<f16>(f11)); X[p+8u]=vec4<f16>(vec2<f16>(f12),vec2<f16>(f13)); X[p+16u]=vec4<f16>(vec2<f16>(f14),vec2<f16>(f15)); }
+    if (r + 2u < count) { let p = xofs + (r + 2u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f20),vec2<f16>(f21)); X[p+8u]=vec4<f16>(vec2<f16>(f22),vec2<f16>(f23)); X[p+16u]=vec4<f16>(vec2<f16>(f24),vec2<f16>(f25)); }
+    if (r + 3u < count) { let p = xofs + (r + 3u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f30),vec2<f16>(f31)); X[p+8u]=vec4<f16>(vec2<f16>(f32),vec2<f16>(f33)); X[p+16u]=vec4<f16>(vec2<f16>(f34),vec2<f16>(f35)); }
+    if (r + 4u < count) { let p = xofs + (r + 4u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f40),vec2<f16>(f41)); X[p+8u]=vec4<f16>(vec2<f16>(f42),vec2<f16>(f43)); X[p+16u]=vec4<f16>(vec2<f16>(f44),vec2<f16>(f45)); }
+    if (r + 5u < count) { let p = xofs + (r + 5u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f50),vec2<f16>(f51)); X[p+8u]=vec4<f16>(vec2<f16>(f52),vec2<f16>(f53)); X[p+16u]=vec4<f16>(vec2<f16>(f54),vec2<f16>(f55)); }
+    if (r + 6u < count) { let p = xofs + (r + 6u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f60),vec2<f16>(f61)); X[p+8u]=vec4<f16>(vec2<f16>(f62),vec2<f16>(f63)); X[p+16u]=vec4<f16>(vec2<f16>(f64),vec2<f16>(f65)); }
+    if (r + 7u < count) { let p = xofs + (r + 7u) * RW + cg; X[p]=vec4<f16>(vec2<f16>(f70),vec2<f16>(f71)); X[p+8u]=vec4<f16>(vec2<f16>(f72),vec2<f16>(f73)); X[p+16u]=vec4<f16>(vec2<f16>(f74),vec2<f16>(f75)); }
+  }
 }
 fn block_mlp_put_ta_c(b: u32, cofs: u32, row0: u32, count: u32, rg: u32, cg: u32) {
   let o1 = U.blk[3u * b + 1u]; let o2 = U.blk[3u * b + 2u];
@@ -2203,20 +3258,31 @@ fn block_mlp_put_ta_c(b: u32, cofs: u32, row0: u32, count: u32, rg: u32, cg: u32
     }
     workgroupBarrier();
   }
-  let b2 = load_w_row(o2.y, cg);
-  let r = row0 + 8u * rg;
-  let x = FFrag(
-    frow_add_c_b(FRow(f00,f01,f02,f03,f04,f05), cofs, r + 0u, count, cg, b2),
-    frow_add_c_b(FRow(f10,f11,f12,f13,f14,f15), cofs, r + 1u, count, cg, b2),
-    frow_add_c_b(FRow(f20,f21,f22,f23,f24,f25), cofs, r + 2u, count, cg, b2),
-    frow_add_c_b(FRow(f30,f31,f32,f33,f34,f35), cofs, r + 3u, count, cg, b2),
-    frow_add_c_b(FRow(f40,f41,f42,f43,f44,f45), cofs, r + 4u, count, cg, b2),
-    frow_add_c_b(FRow(f50,f51,f52,f53,f54,f55), cofs, r + 5u, count, cg, b2),
-    frow_add_c_b(FRow(f60,f61,f62,f63,f64,f65), cofs, r + 6u, count, cg, b2),
-    frow_add_c_b(FRow(f70,f71,f72,f73,f74,f75), cofs, r + 7u, count, cg, b2)
-  );
+  { let b = load_w_row(o2.y, cg); let r = row0 + 8u * rg;
+    if (r + 0u < count) { let p = cofs + (r + 0u) * 48u + 2u * cg; f00+=C[p]+b.c0; f01+=C[p+1u]+b.c1; f02+=C[p+16u]+b.c2; f03+=C[p+17u]+b.c3; f04+=C[p+32u]+b.c4; f05+=C[p+33u]+b.c5; } else { f00+=b.c0; f01+=b.c1; f02+=b.c2; f03+=b.c3; f04+=b.c4; f05+=b.c5; }
+    if (r + 1u < count) { let p = cofs + (r + 1u) * 48u + 2u * cg; f10+=C[p]+b.c0; f11+=C[p+1u]+b.c1; f12+=C[p+16u]+b.c2; f13+=C[p+17u]+b.c3; f14+=C[p+32u]+b.c4; f15+=C[p+33u]+b.c5; } else { f10+=b.c0; f11+=b.c1; f12+=b.c2; f13+=b.c3; f14+=b.c4; f15+=b.c5; }
+    if (r + 2u < count) { let p = cofs + (r + 2u) * 48u + 2u * cg; f20+=C[p]+b.c0; f21+=C[p+1u]+b.c1; f22+=C[p+16u]+b.c2; f23+=C[p+17u]+b.c3; f24+=C[p+32u]+b.c4; f25+=C[p+33u]+b.c5; } else { f20+=b.c0; f21+=b.c1; f22+=b.c2; f23+=b.c3; f24+=b.c4; f25+=b.c5; }
+    if (r + 3u < count) { let p = cofs + (r + 3u) * 48u + 2u * cg; f30+=C[p]+b.c0; f31+=C[p+1u]+b.c1; f32+=C[p+16u]+b.c2; f33+=C[p+17u]+b.c3; f34+=C[p+32u]+b.c4; f35+=C[p+33u]+b.c5; } else { f30+=b.c0; f31+=b.c1; f32+=b.c2; f33+=b.c3; f34+=b.c4; f35+=b.c5; }
+    if (r + 4u < count) { let p = cofs + (r + 4u) * 48u + 2u * cg; f40+=C[p]+b.c0; f41+=C[p+1u]+b.c1; f42+=C[p+16u]+b.c2; f43+=C[p+17u]+b.c3; f44+=C[p+32u]+b.c4; f45+=C[p+33u]+b.c5; } else { f40+=b.c0; f41+=b.c1; f42+=b.c2; f43+=b.c3; f44+=b.c4; f45+=b.c5; }
+    if (r + 5u < count) { let p = cofs + (r + 5u) * 48u + 2u * cg; f50+=C[p]+b.c0; f51+=C[p+1u]+b.c1; f52+=C[p+16u]+b.c2; f53+=C[p+17u]+b.c3; f54+=C[p+32u]+b.c4; f55+=C[p+33u]+b.c5; } else { f50+=b.c0; f51+=b.c1; f52+=b.c2; f53+=b.c3; f54+=b.c4; f55+=b.c5; }
+    if (r + 6u < count) { let p = cofs + (r + 6u) * 48u + 2u * cg; f60+=C[p]+b.c0; f61+=C[p+1u]+b.c1; f62+=C[p+16u]+b.c2; f63+=C[p+17u]+b.c3; f64+=C[p+32u]+b.c4; f65+=C[p+33u]+b.c5; } else { f60+=b.c0; f61+=b.c1; f62+=b.c2; f63+=b.c3; f64+=b.c4; f65+=b.c5; }
+    if (r + 7u < count) { let p = cofs + (r + 7u) * 48u + 2u * cg; f70+=C[p]+b.c0; f71+=C[p+1u]+b.c1; f72+=C[p+16u]+b.c2; f73+=C[p+17u]+b.c3; f74+=C[p+32u]+b.c4; f75+=C[p+33u]+b.c5; } else { f70+=b.c0; f71+=b.c1; f72+=b.c2; f73+=b.c3; f74+=b.c4; f75+=b.c5; }
+  }
   workgroupBarrier();
-  put_TA_f(x, rg, cg);
+  { let c0 = 4u * cg; let c1 = 32u + c0; let c2 = 64u + c0;
+    TA[(c0+0u)*4u+rg] = H8(vec2<f16>(f16(f00.x),f16(f10.x)),vec2<f16>(f16(f20.x),f16(f30.x)),vec2<f16>(f16(f40.x),f16(f50.x)),vec2<f16>(f16(f60.x),f16(f70.x)));
+    TA[(c0+1u)*4u+rg] = H8(vec2<f16>(f16(f00.y),f16(f10.y)),vec2<f16>(f16(f20.y),f16(f30.y)),vec2<f16>(f16(f40.y),f16(f50.y)),vec2<f16>(f16(f60.y),f16(f70.y)));
+    TA[(c0+2u)*4u+rg] = H8(vec2<f16>(f16(f01.x),f16(f11.x)),vec2<f16>(f16(f21.x),f16(f31.x)),vec2<f16>(f16(f41.x),f16(f51.x)),vec2<f16>(f16(f61.x),f16(f71.x)));
+    TA[(c0+3u)*4u+rg] = H8(vec2<f16>(f16(f01.y),f16(f11.y)),vec2<f16>(f16(f21.y),f16(f31.y)),vec2<f16>(f16(f41.y),f16(f51.y)),vec2<f16>(f16(f61.y),f16(f71.y)));
+    TA[(c1+0u)*4u+rg] = H8(vec2<f16>(f16(f02.x),f16(f12.x)),vec2<f16>(f16(f22.x),f16(f32.x)),vec2<f16>(f16(f42.x),f16(f52.x)),vec2<f16>(f16(f62.x),f16(f72.x)));
+    TA[(c1+1u)*4u+rg] = H8(vec2<f16>(f16(f02.y),f16(f12.y)),vec2<f16>(f16(f22.y),f16(f32.y)),vec2<f16>(f16(f42.y),f16(f52.y)),vec2<f16>(f16(f62.y),f16(f72.y)));
+    TA[(c1+2u)*4u+rg] = H8(vec2<f16>(f16(f03.x),f16(f13.x)),vec2<f16>(f16(f23.x),f16(f33.x)),vec2<f16>(f16(f43.x),f16(f53.x)),vec2<f16>(f16(f63.x),f16(f73.x)));
+    TA[(c1+3u)*4u+rg] = H8(vec2<f16>(f16(f03.y),f16(f13.y)),vec2<f16>(f16(f23.y),f16(f33.y)),vec2<f16>(f16(f43.y),f16(f53.y)),vec2<f16>(f16(f63.y),f16(f73.y)));
+    TA[(c2+0u)*4u+rg] = H8(vec2<f16>(f16(f04.x),f16(f14.x)),vec2<f16>(f16(f24.x),f16(f34.x)),vec2<f16>(f16(f44.x),f16(f54.x)),vec2<f16>(f16(f64.x),f16(f74.x)));
+    TA[(c2+1u)*4u+rg] = H8(vec2<f16>(f16(f04.y),f16(f14.y)),vec2<f16>(f16(f24.y),f16(f34.y)),vec2<f16>(f16(f44.y),f16(f54.y)),vec2<f16>(f16(f64.y),f16(f74.y)));
+    TA[(c2+2u)*4u+rg] = H8(vec2<f16>(f16(f05.x),f16(f15.x)),vec2<f16>(f16(f25.x),f16(f35.x)),vec2<f16>(f16(f45.x),f16(f55.x)),vec2<f16>(f16(f65.x),f16(f75.x)));
+    TA[(c2+3u)*4u+rg] = H8(vec2<f16>(f16(f05.y),f16(f15.y)),vec2<f16>(f16(f25.y),f16(f35.y)),vec2<f16>(f16(f45.y),f16(f55.y)),vec2<f16>(f16(f65.y),f16(f75.y)));
+  }
 }
 fn block_mlp_post_pool_ta(xofs: u32, row0: u32, n: u32, wid_x: u32, tile: u32, t: u32, rg: u32, cg: u32) {
   let o1 = U.blk[13]; let o2 = U.blk[14];
@@ -2507,38 +3573,64 @@ fn block_mlp_post_pool_ta(xofs: u32, row0: u32, n: u32, wid_x: u32, tile: u32, t
     }
     workgroupBarrier();
   }
-  let b2 = load_w_row(o2.y, cg);
-  let r = row0 + 8u * rg;
-  let r0 = frow_add_x_b(FRow(f00,f01,f02,f03,f04,f05), xofs, r + 0u, n, cg, b2);
-  let r1 = frow_add_x_b(FRow(f10,f11,f12,f13,f14,f15), xofs, r + 1u, n, cg, b2);
-  let r2 = frow_add_x_b(FRow(f20,f21,f22,f23,f24,f25), xofs, r + 2u, n, cg, b2);
-  let r3 = frow_add_x_b(FRow(f30,f31,f32,f33,f34,f35), xofs, r + 3u, n, cg, b2);
-  let r4 = frow_add_x_b(FRow(f40,f41,f42,f43,f44,f45), xofs, r + 4u, n, cg, b2);
-  let r5 = frow_add_x_b(FRow(f50,f51,f52,f53,f54,f55), xofs, r + 5u, n, cg, b2);
-  let r6 = frow_add_x_b(FRow(f60,f61,f62,f63,f64,f65), xofs, r + 6u, n, cg, b2);
-  let r7 = frow_add_x_b(FRow(f70,f71,f72,f73,f74,f75), xofs, r + 7u, n, cg, b2);
-  let s0 = vec4f(frow_sum(r0), frow_sum(r1), frow_sum(r2), frow_sum(r3));
-  let s1 = vec4f(frow_sum(r4), frow_sum(r5), frow_sum(r6), frow_sum(r7));
-  let m0 = rowsum8(s0, t) * (1.0 / 96.0); let m1 = rowsum8(s1, t) * (1.0 / 96.0);
-  let q0 = vec4f(frow_sqdev(r0, m0.x), frow_sqdev(r1, m0.y), frow_sqdev(r2, m0.z), frow_sqdev(r3, m0.w));
-  let q1 = vec4f(frow_sqdev(r4, m1.x), frow_sqdev(r5, m1.y), frow_sqdev(r6, m1.z), frow_sqdev(r7, m1.w));
-  let rs0 = inverseSqrt(rowsum8(q0, t) * (1.0 / 96.0) + vec4f(1e-5));
-  let rs1 = inverseSqrt(rowsum8(q1, t) * (1.0 / 96.0) + vec4f(1e-5));
-  let gn = load_w_row(U.wo1.x, cg); let bn = load_w_row(U.wo1.y, cg);
-  let z0 = frow_norm(r0, m0.x, rs0.x, gn, bn); let z1 = frow_norm(r1, m0.y, rs0.y, gn, bn);
-  let z2 = frow_norm(r2, m0.z, rs0.z, gn, bn); let z3 = frow_norm(r3, m0.w, rs0.w, gn, bn);
-  let z4 = frow_norm(r4, m1.x, rs1.x, gn, bn); let z5 = frow_norm(r5, m1.y, rs1.y, gn, bn);
-  let z6 = frow_norm(r6, m1.z, rs1.z, gn, bn); let z7 = frow_norm(r7, m1.w, rs1.w, gn, bn);
+  { let b = load_w_row(o2.y, cg); let r = row0 + 8u * rg;
+    if (r + 0u < n) { let p = xofs + (r + 0u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f00+=v0.xy+b.c0; f01+=v0.zw+b.c1; f02+=v1.xy+b.c2; f03+=v1.zw+b.c3; f04+=v2.xy+b.c4; f05+=v2.zw+b.c5; } else { f00+=b.c0; f01+=b.c1; f02+=b.c2; f03+=b.c3; f04+=b.c4; f05+=b.c5; }
+    if (r + 1u < n) { let p = xofs + (r + 1u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f10+=v0.xy+b.c0; f11+=v0.zw+b.c1; f12+=v1.xy+b.c2; f13+=v1.zw+b.c3; f14+=v2.xy+b.c4; f15+=v2.zw+b.c5; } else { f10+=b.c0; f11+=b.c1; f12+=b.c2; f13+=b.c3; f14+=b.c4; f15+=b.c5; }
+    if (r + 2u < n) { let p = xofs + (r + 2u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f20+=v0.xy+b.c0; f21+=v0.zw+b.c1; f22+=v1.xy+b.c2; f23+=v1.zw+b.c3; f24+=v2.xy+b.c4; f25+=v2.zw+b.c5; } else { f20+=b.c0; f21+=b.c1; f22+=b.c2; f23+=b.c3; f24+=b.c4; f25+=b.c5; }
+    if (r + 3u < n) { let p = xofs + (r + 3u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f30+=v0.xy+b.c0; f31+=v0.zw+b.c1; f32+=v1.xy+b.c2; f33+=v1.zw+b.c3; f34+=v2.xy+b.c4; f35+=v2.zw+b.c5; } else { f30+=b.c0; f31+=b.c1; f32+=b.c2; f33+=b.c3; f34+=b.c4; f35+=b.c5; }
+    if (r + 4u < n) { let p = xofs + (r + 4u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f40+=v0.xy+b.c0; f41+=v0.zw+b.c1; f42+=v1.xy+b.c2; f43+=v1.zw+b.c3; f44+=v2.xy+b.c4; f45+=v2.zw+b.c5; } else { f40+=b.c0; f41+=b.c1; f42+=b.c2; f43+=b.c3; f44+=b.c4; f45+=b.c5; }
+    if (r + 5u < n) { let p = xofs + (r + 5u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f50+=v0.xy+b.c0; f51+=v0.zw+b.c1; f52+=v1.xy+b.c2; f53+=v1.zw+b.c3; f54+=v2.xy+b.c4; f55+=v2.zw+b.c5; } else { f50+=b.c0; f51+=b.c1; f52+=b.c2; f53+=b.c3; f54+=b.c4; f55+=b.c5; }
+    if (r + 6u < n) { let p = xofs + (r + 6u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f60+=v0.xy+b.c0; f61+=v0.zw+b.c1; f62+=v1.xy+b.c2; f63+=v1.zw+b.c3; f64+=v2.xy+b.c4; f65+=v2.zw+b.c5; } else { f60+=b.c0; f61+=b.c1; f62+=b.c2; f63+=b.c3; f64+=b.c4; f65+=b.c5; }
+    if (r + 7u < n) { let p = xofs + (r + 7u) * RW + cg; let v0=vec4f(X[p]); let v1=vec4f(X[p+8u]); let v2=vec4f(X[p+16u]); f70+=v0.xy+b.c0; f71+=v0.zw+b.c1; f72+=v1.xy+b.c2; f73+=v1.zw+b.c3; f74+=v2.xy+b.c4; f75+=v2.zw+b.c5; } else { f70+=b.c0; f71+=b.c1; f72+=b.c2; f73+=b.c3; f74+=b.c4; f75+=b.c5; }
+  }
+  let rs_0 = (f00+f01+f02+f03+f04+f05);
+  let rs_1 = (f10+f11+f12+f13+f14+f15);
+  let rs_2 = (f20+f21+f22+f23+f24+f25);
+  let rs_3 = (f30+f31+f32+f33+f34+f35);
+  let rs_4 = (f40+f41+f42+f43+f44+f45);
+  let rs_5 = (f50+f51+f52+f53+f54+f55);
+  let rs_6 = (f60+f61+f62+f63+f64+f65);
+  let rs_7 = (f70+f71+f72+f73+f74+f75);
+  let m0 = rowsum8(vec4f(rs_0.x+rs_0.y, rs_1.x+rs_1.y, rs_2.x+rs_2.y, rs_3.x+rs_3.y), t) * (1.0 / 96.0);
+  let m1 = rowsum8(vec4f(rs_4.x+rs_4.y, rs_5.x+rs_5.y, rs_6.x+rs_6.y, rs_7.x+rs_7.y), t) * (1.0 / 96.0);
+  f00-=vec2f(m0.x);f01-=vec2f(m0.x);f02-=vec2f(m0.x);f03-=vec2f(m0.x);f04-=vec2f(m0.x);f05-=vec2f(m0.x);
+  f10-=vec2f(m0.y);f11-=vec2f(m0.y);f12-=vec2f(m0.y);f13-=vec2f(m0.y);f14-=vec2f(m0.y);f15-=vec2f(m0.y);
+  f20-=vec2f(m0.z);f21-=vec2f(m0.z);f22-=vec2f(m0.z);f23-=vec2f(m0.z);f24-=vec2f(m0.z);f25-=vec2f(m0.z);
+  f30-=vec2f(m0.w);f31-=vec2f(m0.w);f32-=vec2f(m0.w);f33-=vec2f(m0.w);f34-=vec2f(m0.w);f35-=vec2f(m0.w);
+  f40-=vec2f(m1.x);f41-=vec2f(m1.x);f42-=vec2f(m1.x);f43-=vec2f(m1.x);f44-=vec2f(m1.x);f45-=vec2f(m1.x);
+  f50-=vec2f(m1.y);f51-=vec2f(m1.y);f52-=vec2f(m1.y);f53-=vec2f(m1.y);f54-=vec2f(m1.y);f55-=vec2f(m1.y);
+  f60-=vec2f(m1.z);f61-=vec2f(m1.z);f62-=vec2f(m1.z);f63-=vec2f(m1.z);f64-=vec2f(m1.z);f65-=vec2f(m1.z);
+  f70-=vec2f(m1.w);f71-=vec2f(m1.w);f72-=vec2f(m1.w);f73-=vec2f(m1.w);f74-=vec2f(m1.w);f75-=vec2f(m1.w);
+  let q_0 = dot(f00,f00)+dot(f01,f01)+dot(f02,f02)+dot(f03,f03)+dot(f04,f04)+dot(f05,f05);
+  let q_1 = dot(f10,f10)+dot(f11,f11)+dot(f12,f12)+dot(f13,f13)+dot(f14,f14)+dot(f15,f15);
+  let q_2 = dot(f20,f20)+dot(f21,f21)+dot(f22,f22)+dot(f23,f23)+dot(f24,f24)+dot(f25,f25);
+  let q_3 = dot(f30,f30)+dot(f31,f31)+dot(f32,f32)+dot(f33,f33)+dot(f34,f34)+dot(f35,f35);
+  let q_4 = dot(f40,f40)+dot(f41,f41)+dot(f42,f42)+dot(f43,f43)+dot(f44,f44)+dot(f45,f45);
+  let q_5 = dot(f50,f50)+dot(f51,f51)+dot(f52,f52)+dot(f53,f53)+dot(f54,f54)+dot(f55,f55);
+  let q_6 = dot(f60,f60)+dot(f61,f61)+dot(f62,f62)+dot(f63,f63)+dot(f64,f64)+dot(f65,f65);
+  let q_7 = dot(f70,f70)+dot(f71,f71)+dot(f72,f72)+dot(f73,f73)+dot(f74,f74)+dot(f75,f75);
+  let inv0 = inverseSqrt(rowsum8(vec4f(q_0, q_1, q_2, q_3), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let inv1 = inverseSqrt(rowsum8(vec4f(q_4, q_5, q_6, q_7), t) * (1.0 / 96.0) + vec4f(1e-5));
+  let lgn = load_w_row(U.wo1.x, cg); let lbn = load_w_row(U.wo1.y, cg);
+  f00=fma(f00*vec2f(inv0.x),lgn.c0,lbn.c0);f01=fma(f01*vec2f(inv0.x),lgn.c1,lbn.c1);f02=fma(f02*vec2f(inv0.x),lgn.c2,lbn.c2);f03=fma(f03*vec2f(inv0.x),lgn.c3,lbn.c3);f04=fma(f04*vec2f(inv0.x),lgn.c4,lbn.c4);f05=fma(f05*vec2f(inv0.x),lgn.c5,lbn.c5);
+  f10=fma(f10*vec2f(inv0.y),lgn.c0,lbn.c0);f11=fma(f11*vec2f(inv0.y),lgn.c1,lbn.c1);f12=fma(f12*vec2f(inv0.y),lgn.c2,lbn.c2);f13=fma(f13*vec2f(inv0.y),lgn.c3,lbn.c3);f14=fma(f14*vec2f(inv0.y),lgn.c4,lbn.c4);f15=fma(f15*vec2f(inv0.y),lgn.c5,lbn.c5);
+  f20=fma(f20*vec2f(inv0.z),lgn.c0,lbn.c0);f21=fma(f21*vec2f(inv0.z),lgn.c1,lbn.c1);f22=fma(f22*vec2f(inv0.z),lgn.c2,lbn.c2);f23=fma(f23*vec2f(inv0.z),lgn.c3,lbn.c3);f24=fma(f24*vec2f(inv0.z),lgn.c4,lbn.c4);f25=fma(f25*vec2f(inv0.z),lgn.c5,lbn.c5);
+  f30=fma(f30*vec2f(inv0.w),lgn.c0,lbn.c0);f31=fma(f31*vec2f(inv0.w),lgn.c1,lbn.c1);f32=fma(f32*vec2f(inv0.w),lgn.c2,lbn.c2);f33=fma(f33*vec2f(inv0.w),lgn.c3,lbn.c3);f34=fma(f34*vec2f(inv0.w),lgn.c4,lbn.c4);f35=fma(f35*vec2f(inv0.w),lgn.c5,lbn.c5);
+  f40=fma(f40*vec2f(inv1.x),lgn.c0,lbn.c0);f41=fma(f41*vec2f(inv1.x),lgn.c1,lbn.c1);f42=fma(f42*vec2f(inv1.x),lgn.c2,lbn.c2);f43=fma(f43*vec2f(inv1.x),lgn.c3,lbn.c3);f44=fma(f44*vec2f(inv1.x),lgn.c4,lbn.c4);f45=fma(f45*vec2f(inv1.x),lgn.c5,lbn.c5);
+  f50=fma(f50*vec2f(inv1.y),lgn.c0,lbn.c0);f51=fma(f51*vec2f(inv1.y),lgn.c1,lbn.c1);f52=fma(f52*vec2f(inv1.y),lgn.c2,lbn.c2);f53=fma(f53*vec2f(inv1.y),lgn.c3,lbn.c3);f54=fma(f54*vec2f(inv1.y),lgn.c4,lbn.c4);f55=fma(f55*vec2f(inv1.y),lgn.c5,lbn.c5);
+  f60=fma(f60*vec2f(inv1.z),lgn.c0,lbn.c0);f61=fma(f61*vec2f(inv1.z),lgn.c1,lbn.c1);f62=fma(f62*vec2f(inv1.z),lgn.c2,lbn.c2);f63=fma(f63*vec2f(inv1.z),lgn.c3,lbn.c3);f64=fma(f64*vec2f(inv1.z),lgn.c4,lbn.c4);f65=fma(f65*vec2f(inv1.z),lgn.c5,lbn.c5);
+  f70=fma(f70*vec2f(inv1.w),lgn.c0,lbn.c0);f71=fma(f71*vec2f(inv1.w),lgn.c1,lbn.c1);f72=fma(f72*vec2f(inv1.w),lgn.c2,lbn.c2);f73=fma(f73*vec2f(inv1.w),lgn.c3,lbn.c3);f74=fma(f74*vec2f(inv1.w),lgn.c4,lbn.c4);f75=fma(f75*vec2f(inv1.w),lgn.c5,lbn.c5);
   {
+    let r = row0 + 8u * rg;
     var p0=vec2f(0.0); var p1=vec2f(0.0); var p2=vec2f(0.0); var p3=vec2f(0.0); var p4=vec2f(0.0); var p5=vec2f(0.0);
-    if (r+0u<n){p0+=z0.c0;p1+=z0.c1;p2+=z0.c2;p3+=z0.c3;p4+=z0.c4;p5+=z0.c5;}
-    if (r+1u<n){p0+=z1.c0;p1+=z1.c1;p2+=z1.c2;p3+=z1.c3;p4+=z1.c4;p5+=z1.c5;}
-    if (r+2u<n){p0+=z2.c0;p1+=z2.c1;p2+=z2.c2;p3+=z2.c3;p4+=z2.c4;p5+=z2.c5;}
-    if (r+3u<n){p0+=z3.c0;p1+=z3.c1;p2+=z3.c2;p3+=z3.c3;p4+=z3.c4;p5+=z3.c5;}
-    if (r+4u<n){p0+=z4.c0;p1+=z4.c1;p2+=z4.c2;p3+=z4.c3;p4+=z4.c4;p5+=z4.c5;}
-    if (r+5u<n){p0+=z5.c0;p1+=z5.c1;p2+=z5.c2;p3+=z5.c3;p4+=z5.c4;p5+=z5.c5;}
-    if (r+6u<n){p0+=z6.c0;p1+=z6.c1;p2+=z6.c2;p3+=z6.c3;p4+=z6.c4;p5+=z6.c5;}
-    if (r+7u<n){p0+=z7.c0;p1+=z7.c1;p2+=z7.c2;p3+=z7.c3;p4+=z7.c4;p5+=z7.c5;}
+    if (r+0u<n){p0+=f00;p1+=f01;p2+=f02;p3+=f03;p4+=f04;p5+=f05;}
+    if (r+1u<n){p0+=f10;p1+=f11;p2+=f12;p3+=f13;p4+=f14;p5+=f15;}
+    if (r+2u<n){p0+=f20;p1+=f21;p2+=f22;p3+=f23;p4+=f24;p5+=f25;}
+    if (r+3u<n){p0+=f30;p1+=f31;p2+=f32;p3+=f33;p4+=f34;p5+=f35;}
+    if (r+4u<n){p0+=f40;p1+=f41;p2+=f42;p3+=f43;p4+=f44;p5+=f45;}
+    if (r+5u<n){p0+=f50;p1+=f51;p2+=f52;p3+=f53;p4+=f54;p5+=f55;}
+    if (r+6u<n){p0+=f60;p1+=f61;p2+=f62;p3+=f63;p4+=f64;p5+=f65;}
+    if (r+7u<n){p0+=f70;p1+=f71;p2+=f72;p3+=f73;p4+=f74;p5+=f75;}
     p0=rgsum4(p0,t); p1=rgsum4(p1,t); p2=rgsum4(p2,t); p3=rgsum4(p3,t); p4=rgsum4(p4,t); p5=rgsum4(p5,t);
     if (rg == 0u) {
       let base = U.fo2.x + wid_x * 96u + 4u * cg;
@@ -2547,7 +3639,314 @@ fn block_mlp_post_pool_ta(xofs: u32, row0: u32, n: u32, wid_x: u32, tile: u32, t
     }
   }
   workgroupBarrier();
-  put_TA_f(FFrag(z0, z1, z2, z3, z4, z5, z6, z7), rg, cg);
+  { let c0 = 4u * cg; let c1 = 32u + c0; let c2 = 64u + c0;
+    TA[(c0+0u)*4u+rg] = H8(vec2<f16>(f16(f00.x),f16(f10.x)),vec2<f16>(f16(f20.x),f16(f30.x)),vec2<f16>(f16(f40.x),f16(f50.x)),vec2<f16>(f16(f60.x),f16(f70.x)));
+    TA[(c0+1u)*4u+rg] = H8(vec2<f16>(f16(f00.y),f16(f10.y)),vec2<f16>(f16(f20.y),f16(f30.y)),vec2<f16>(f16(f40.y),f16(f50.y)),vec2<f16>(f16(f60.y),f16(f70.y)));
+    TA[(c0+2u)*4u+rg] = H8(vec2<f16>(f16(f01.x),f16(f11.x)),vec2<f16>(f16(f21.x),f16(f31.x)),vec2<f16>(f16(f41.x),f16(f51.x)),vec2<f16>(f16(f61.x),f16(f71.x)));
+    TA[(c0+3u)*4u+rg] = H8(vec2<f16>(f16(f01.y),f16(f11.y)),vec2<f16>(f16(f21.y),f16(f31.y)),vec2<f16>(f16(f41.y),f16(f51.y)),vec2<f16>(f16(f61.y),f16(f71.y)));
+    TA[(c1+0u)*4u+rg] = H8(vec2<f16>(f16(f02.x),f16(f12.x)),vec2<f16>(f16(f22.x),f16(f32.x)),vec2<f16>(f16(f42.x),f16(f52.x)),vec2<f16>(f16(f62.x),f16(f72.x)));
+    TA[(c1+1u)*4u+rg] = H8(vec2<f16>(f16(f02.y),f16(f12.y)),vec2<f16>(f16(f22.y),f16(f32.y)),vec2<f16>(f16(f42.y),f16(f52.y)),vec2<f16>(f16(f62.y),f16(f72.y)));
+    TA[(c1+2u)*4u+rg] = H8(vec2<f16>(f16(f03.x),f16(f13.x)),vec2<f16>(f16(f23.x),f16(f33.x)),vec2<f16>(f16(f43.x),f16(f53.x)),vec2<f16>(f16(f63.x),f16(f73.x)));
+    TA[(c1+3u)*4u+rg] = H8(vec2<f16>(f16(f03.y),f16(f13.y)),vec2<f16>(f16(f23.y),f16(f33.y)),vec2<f16>(f16(f43.y),f16(f53.y)),vec2<f16>(f16(f63.y),f16(f73.y)));
+    TA[(c2+0u)*4u+rg] = H8(vec2<f16>(f16(f04.x),f16(f14.x)),vec2<f16>(f16(f24.x),f16(f34.x)),vec2<f16>(f16(f44.x),f16(f54.x)),vec2<f16>(f16(f64.x),f16(f74.x)));
+    TA[(c2+1u)*4u+rg] = H8(vec2<f16>(f16(f04.y),f16(f14.y)),vec2<f16>(f16(f24.y),f16(f34.y)),vec2<f16>(f16(f44.y),f16(f54.y)),vec2<f16>(f16(f64.y),f16(f74.y)));
+    TA[(c2+2u)*4u+rg] = H8(vec2<f16>(f16(f05.x),f16(f15.x)),vec2<f16>(f16(f25.x),f16(f35.x)),vec2<f16>(f16(f45.x),f16(f55.x)),vec2<f16>(f16(f65.x),f16(f75.x)));
+    TA[(c2+3u)*4u+rg] = H8(vec2<f16>(f16(f05.y),f16(f15.y)),vec2<f16>(f16(f25.y),f16(f35.y)),vec2<f16>(f16(f45.y),f16(f55.y)),vec2<f16>(f16(f65.y),f16(f75.y)));
+  }
+}
+fn dir_head_store(row0: u32, n: u32, t: u32, rg: u32, cg: u32) {
+  var f00=vec2f(0.0);var f01=vec2f(0.0);var f02=vec2f(0.0);var f03=vec2f(0.0);var f04=vec2f(0.0);var f05=vec2f(0.0);
+  var f10=vec2f(0.0);var f11=vec2f(0.0);var f12=vec2f(0.0);var f13=vec2f(0.0);var f14=vec2f(0.0);var f15=vec2f(0.0);
+  var f20=vec2f(0.0);var f21=vec2f(0.0);var f22=vec2f(0.0);var f23=vec2f(0.0);var f24=vec2f(0.0);var f25=vec2f(0.0);
+  var f30=vec2f(0.0);var f31=vec2f(0.0);var f32=vec2f(0.0);var f33=vec2f(0.0);var f34=vec2f(0.0);var f35=vec2f(0.0);
+  var f40=vec2f(0.0);var f41=vec2f(0.0);var f42=vec2f(0.0);var f43=vec2f(0.0);var f44=vec2f(0.0);var f45=vec2f(0.0);
+  var f50=vec2f(0.0);var f51=vec2f(0.0);var f52=vec2f(0.0);var f53=vec2f(0.0);var f54=vec2f(0.0);var f55=vec2f(0.0);
+  var f60=vec2f(0.0);var f61=vec2f(0.0);var f62=vec2f(0.0);var f63=vec2f(0.0);var f64=vec2f(0.0);var f65=vec2f(0.0);
+  var f70=vec2f(0.0);var f71=vec2f(0.0);var f72=vec2f(0.0);var f73=vec2f(0.0);var f74=vec2f(0.0);var f75=vec2f(0.0);
+  { var wb = (U.wo1.z >> 1u) + cg; let wstride = 24u; let ws2 = 48u; let ws3 = 72u; let ws4 = 96u;
+      var h00=vec2<f16>(0h);var h01=vec2<f16>(0h);var h02=vec2<f16>(0h);var h03=vec2<f16>(0h);var h04=vec2<f16>(0h);var h05=vec2<f16>(0h);
+      var h10=vec2<f16>(0h);var h11=vec2<f16>(0h);var h12=vec2<f16>(0h);var h13=vec2<f16>(0h);var h14=vec2<f16>(0h);var h15=vec2<f16>(0h);
+      var h20=vec2<f16>(0h);var h21=vec2<f16>(0h);var h22=vec2<f16>(0h);var h23=vec2<f16>(0h);var h24=vec2<f16>(0h);var h25=vec2<f16>(0h);
+      var h30=vec2<f16>(0h);var h31=vec2<f16>(0h);var h32=vec2<f16>(0h);var h33=vec2<f16>(0h);var h34=vec2<f16>(0h);var h35=vec2<f16>(0h);
+      var h40=vec2<f16>(0h);var h41=vec2<f16>(0h);var h42=vec2<f16>(0h);var h43=vec2<f16>(0h);var h44=vec2<f16>(0h);var h45=vec2<f16>(0h);
+      var h50=vec2<f16>(0h);var h51=vec2<f16>(0h);var h52=vec2<f16>(0h);var h53=vec2<f16>(0h);var h54=vec2<f16>(0h);var h55=vec2<f16>(0h);
+      var h60=vec2<f16>(0h);var h61=vec2<f16>(0h);var h62=vec2<f16>(0h);var h63=vec2<f16>(0h);var h64=vec2<f16>(0h);var h65=vec2<f16>(0h);
+      var h70=vec2<f16>(0h);var h71=vec2<f16>(0h);var h72=vec2<f16>(0h);var h73=vec2<f16>(0h);var h74=vec2<f16>(0h);var h75=vec2<f16>(0h);
+      for (var k = 0u; k < 24u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 24u; k < 48u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 48u; k < 72u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+      h00=vec2<f16>(0h);h01=vec2<f16>(0h);h02=vec2<f16>(0h);h03=vec2<f16>(0h);h04=vec2<f16>(0h);h05=vec2<f16>(0h);
+      h10=vec2<f16>(0h);h11=vec2<f16>(0h);h12=vec2<f16>(0h);h13=vec2<f16>(0h);h14=vec2<f16>(0h);h15=vec2<f16>(0h);
+      h20=vec2<f16>(0h);h21=vec2<f16>(0h);h22=vec2<f16>(0h);h23=vec2<f16>(0h);h24=vec2<f16>(0h);h25=vec2<f16>(0h);
+      h30=vec2<f16>(0h);h31=vec2<f16>(0h);h32=vec2<f16>(0h);h33=vec2<f16>(0h);h34=vec2<f16>(0h);h35=vec2<f16>(0h);
+      h40=vec2<f16>(0h);h41=vec2<f16>(0h);h42=vec2<f16>(0h);h43=vec2<f16>(0h);h44=vec2<f16>(0h);h45=vec2<f16>(0h);
+      h50=vec2<f16>(0h);h51=vec2<f16>(0h);h52=vec2<f16>(0h);h53=vec2<f16>(0h);h54=vec2<f16>(0h);h55=vec2<f16>(0h);
+      h60=vec2<f16>(0h);h61=vec2<f16>(0h);h62=vec2<f16>(0h);h63=vec2<f16>(0h);h64=vec2<f16>(0h);h65=vec2<f16>(0h);
+      h70=vec2<f16>(0h);h71=vec2<f16>(0h);h72=vec2<f16>(0h);h73=vec2<f16>(0h);h74=vec2<f16>(0h);h75=vec2<f16>(0h);
+      for (var k = 72u; k < 96u; k += 4u) {
+        let av0 = TA[(k + 0u) * 4u + rg];
+        let a0 = WH[wb]; let a1 = WH[wb + 8u]; let a2 = WH[wb + 16u];
+        let av1 = TA[(k + 1u) * 4u + rg];
+        let b0 = WH[wb + wstride]; let b1 = WH[wb + wstride + 8u]; let b2 = WH[wb + wstride + 16u];
+        { let w0=a0.xy; let w1=a0.zw; let w2=a1.xy; let w3=a1.zw; let w4=a2.xy; let w5=a2.zw;
+          h00=fma(av0.a.xx,w0,h00);h01=fma(av0.a.xx,w1,h01);h02=fma(av0.a.xx,w2,h02);h03=fma(av0.a.xx,w3,h03);h04=fma(av0.a.xx,w4,h04);h05=fma(av0.a.xx,w5,h05);
+          h10=fma(av0.a.yy,w0,h10);h11=fma(av0.a.yy,w1,h11);h12=fma(av0.a.yy,w2,h12);h13=fma(av0.a.yy,w3,h13);h14=fma(av0.a.yy,w4,h14);h15=fma(av0.a.yy,w5,h15);
+          h20=fma(av0.b.xx,w0,h20);h21=fma(av0.b.xx,w1,h21);h22=fma(av0.b.xx,w2,h22);h23=fma(av0.b.xx,w3,h23);h24=fma(av0.b.xx,w4,h24);h25=fma(av0.b.xx,w5,h25);
+          h30=fma(av0.b.yy,w0,h30);h31=fma(av0.b.yy,w1,h31);h32=fma(av0.b.yy,w2,h32);h33=fma(av0.b.yy,w3,h33);h34=fma(av0.b.yy,w4,h34);h35=fma(av0.b.yy,w5,h35);
+          h40=fma(av0.c.xx,w0,h40);h41=fma(av0.c.xx,w1,h41);h42=fma(av0.c.xx,w2,h42);h43=fma(av0.c.xx,w3,h43);h44=fma(av0.c.xx,w4,h44);h45=fma(av0.c.xx,w5,h45);
+          h50=fma(av0.c.yy,w0,h50);h51=fma(av0.c.yy,w1,h51);h52=fma(av0.c.yy,w2,h52);h53=fma(av0.c.yy,w3,h53);h54=fma(av0.c.yy,w4,h54);h55=fma(av0.c.yy,w5,h55);
+          h60=fma(av0.d.xx,w0,h60);h61=fma(av0.d.xx,w1,h61);h62=fma(av0.d.xx,w2,h62);h63=fma(av0.d.xx,w3,h63);h64=fma(av0.d.xx,w4,h64);h65=fma(av0.d.xx,w5,h65);
+          h70=fma(av0.d.yy,w0,h70);h71=fma(av0.d.yy,w1,h71);h72=fma(av0.d.yy,w2,h72);h73=fma(av0.d.yy,w3,h73);h74=fma(av0.d.yy,w4,h74);h75=fma(av0.d.yy,w5,h75);
+        }
+        let av2 = TA[(k + 2u) * 4u + rg];
+        let c0 = WH[wb + ws2]; let c1 = WH[wb + ws2 + 8u]; let c2 = WH[wb + ws2 + 16u];
+        { let w0=b0.xy; let w1=b0.zw; let w2=b1.xy; let w3=b1.zw; let w4=b2.xy; let w5=b2.zw;
+          h00=fma(av1.a.xx,w0,h00);h01=fma(av1.a.xx,w1,h01);h02=fma(av1.a.xx,w2,h02);h03=fma(av1.a.xx,w3,h03);h04=fma(av1.a.xx,w4,h04);h05=fma(av1.a.xx,w5,h05);
+          h10=fma(av1.a.yy,w0,h10);h11=fma(av1.a.yy,w1,h11);h12=fma(av1.a.yy,w2,h12);h13=fma(av1.a.yy,w3,h13);h14=fma(av1.a.yy,w4,h14);h15=fma(av1.a.yy,w5,h15);
+          h20=fma(av1.b.xx,w0,h20);h21=fma(av1.b.xx,w1,h21);h22=fma(av1.b.xx,w2,h22);h23=fma(av1.b.xx,w3,h23);h24=fma(av1.b.xx,w4,h24);h25=fma(av1.b.xx,w5,h25);
+          h30=fma(av1.b.yy,w0,h30);h31=fma(av1.b.yy,w1,h31);h32=fma(av1.b.yy,w2,h32);h33=fma(av1.b.yy,w3,h33);h34=fma(av1.b.yy,w4,h34);h35=fma(av1.b.yy,w5,h35);
+          h40=fma(av1.c.xx,w0,h40);h41=fma(av1.c.xx,w1,h41);h42=fma(av1.c.xx,w2,h42);h43=fma(av1.c.xx,w3,h43);h44=fma(av1.c.xx,w4,h44);h45=fma(av1.c.xx,w5,h45);
+          h50=fma(av1.c.yy,w0,h50);h51=fma(av1.c.yy,w1,h51);h52=fma(av1.c.yy,w2,h52);h53=fma(av1.c.yy,w3,h53);h54=fma(av1.c.yy,w4,h54);h55=fma(av1.c.yy,w5,h55);
+          h60=fma(av1.d.xx,w0,h60);h61=fma(av1.d.xx,w1,h61);h62=fma(av1.d.xx,w2,h62);h63=fma(av1.d.xx,w3,h63);h64=fma(av1.d.xx,w4,h64);h65=fma(av1.d.xx,w5,h65);
+          h70=fma(av1.d.yy,w0,h70);h71=fma(av1.d.yy,w1,h71);h72=fma(av1.d.yy,w2,h72);h73=fma(av1.d.yy,w3,h73);h74=fma(av1.d.yy,w4,h74);h75=fma(av1.d.yy,w5,h75);
+        }
+        let av3 = TA[(k + 3u) * 4u + rg];
+        let d0 = WH[wb + ws3]; let d1 = WH[wb + ws3 + 8u]; let d2 = WH[wb + ws3 + 16u];
+        { let w0=c0.xy; let w1=c0.zw; let w2=c1.xy; let w3=c1.zw; let w4=c2.xy; let w5=c2.zw;
+          h00=fma(av2.a.xx,w0,h00);h01=fma(av2.a.xx,w1,h01);h02=fma(av2.a.xx,w2,h02);h03=fma(av2.a.xx,w3,h03);h04=fma(av2.a.xx,w4,h04);h05=fma(av2.a.xx,w5,h05);
+          h10=fma(av2.a.yy,w0,h10);h11=fma(av2.a.yy,w1,h11);h12=fma(av2.a.yy,w2,h12);h13=fma(av2.a.yy,w3,h13);h14=fma(av2.a.yy,w4,h14);h15=fma(av2.a.yy,w5,h15);
+          h20=fma(av2.b.xx,w0,h20);h21=fma(av2.b.xx,w1,h21);h22=fma(av2.b.xx,w2,h22);h23=fma(av2.b.xx,w3,h23);h24=fma(av2.b.xx,w4,h24);h25=fma(av2.b.xx,w5,h25);
+          h30=fma(av2.b.yy,w0,h30);h31=fma(av2.b.yy,w1,h31);h32=fma(av2.b.yy,w2,h32);h33=fma(av2.b.yy,w3,h33);h34=fma(av2.b.yy,w4,h34);h35=fma(av2.b.yy,w5,h35);
+          h40=fma(av2.c.xx,w0,h40);h41=fma(av2.c.xx,w1,h41);h42=fma(av2.c.xx,w2,h42);h43=fma(av2.c.xx,w3,h43);h44=fma(av2.c.xx,w4,h44);h45=fma(av2.c.xx,w5,h45);
+          h50=fma(av2.c.yy,w0,h50);h51=fma(av2.c.yy,w1,h51);h52=fma(av2.c.yy,w2,h52);h53=fma(av2.c.yy,w3,h53);h54=fma(av2.c.yy,w4,h54);h55=fma(av2.c.yy,w5,h55);
+          h60=fma(av2.d.xx,w0,h60);h61=fma(av2.d.xx,w1,h61);h62=fma(av2.d.xx,w2,h62);h63=fma(av2.d.xx,w3,h63);h64=fma(av2.d.xx,w4,h64);h65=fma(av2.d.xx,w5,h65);
+          h70=fma(av2.d.yy,w0,h70);h71=fma(av2.d.yy,w1,h71);h72=fma(av2.d.yy,w2,h72);h73=fma(av2.d.yy,w3,h73);h74=fma(av2.d.yy,w4,h74);h75=fma(av2.d.yy,w5,h75);
+        }
+        { let w0=d0.xy; let w1=d0.zw; let w2=d1.xy; let w3=d1.zw; let w4=d2.xy; let w5=d2.zw;
+          h00=fma(av3.a.xx,w0,h00);h01=fma(av3.a.xx,w1,h01);h02=fma(av3.a.xx,w2,h02);h03=fma(av3.a.xx,w3,h03);h04=fma(av3.a.xx,w4,h04);h05=fma(av3.a.xx,w5,h05);
+          h10=fma(av3.a.yy,w0,h10);h11=fma(av3.a.yy,w1,h11);h12=fma(av3.a.yy,w2,h12);h13=fma(av3.a.yy,w3,h13);h14=fma(av3.a.yy,w4,h14);h15=fma(av3.a.yy,w5,h15);
+          h20=fma(av3.b.xx,w0,h20);h21=fma(av3.b.xx,w1,h21);h22=fma(av3.b.xx,w2,h22);h23=fma(av3.b.xx,w3,h23);h24=fma(av3.b.xx,w4,h24);h25=fma(av3.b.xx,w5,h25);
+          h30=fma(av3.b.yy,w0,h30);h31=fma(av3.b.yy,w1,h31);h32=fma(av3.b.yy,w2,h32);h33=fma(av3.b.yy,w3,h33);h34=fma(av3.b.yy,w4,h34);h35=fma(av3.b.yy,w5,h35);
+          h40=fma(av3.c.xx,w0,h40);h41=fma(av3.c.xx,w1,h41);h42=fma(av3.c.xx,w2,h42);h43=fma(av3.c.xx,w3,h43);h44=fma(av3.c.xx,w4,h44);h45=fma(av3.c.xx,w5,h45);
+          h50=fma(av3.c.yy,w0,h50);h51=fma(av3.c.yy,w1,h51);h52=fma(av3.c.yy,w2,h52);h53=fma(av3.c.yy,w3,h53);h54=fma(av3.c.yy,w4,h54);h55=fma(av3.c.yy,w5,h55);
+          h60=fma(av3.d.xx,w0,h60);h61=fma(av3.d.xx,w1,h61);h62=fma(av3.d.xx,w2,h62);h63=fma(av3.d.xx,w3,h63);h64=fma(av3.d.xx,w4,h64);h65=fma(av3.d.xx,w5,h65);
+          h70=fma(av3.d.yy,w0,h70);h71=fma(av3.d.yy,w1,h71);h72=fma(av3.d.yy,w2,h72);h73=fma(av3.d.yy,w3,h73);h74=fma(av3.d.yy,w4,h74);h75=fma(av3.d.yy,w5,h75);
+        }
+        wb += ws4;
+      }
+      f00+=vec2f(h00);f01+=vec2f(h01);f02+=vec2f(h02);f03+=vec2f(h03);f04+=vec2f(h04);f05+=vec2f(h05);
+      f10+=vec2f(h10);f11+=vec2f(h11);f12+=vec2f(h12);f13+=vec2f(h13);f14+=vec2f(h14);f15+=vec2f(h15);
+      f20+=vec2f(h20);f21+=vec2f(h21);f22+=vec2f(h22);f23+=vec2f(h23);f24+=vec2f(h24);f25+=vec2f(h25);
+      f30+=vec2f(h30);f31+=vec2f(h31);f32+=vec2f(h32);f33+=vec2f(h33);f34+=vec2f(h34);f35+=vec2f(h35);
+      f40+=vec2f(h40);f41+=vec2f(h41);f42+=vec2f(h42);f43+=vec2f(h43);f44+=vec2f(h44);f45+=vec2f(h45);
+      f50+=vec2f(h50);f51+=vec2f(h51);f52+=vec2f(h52);f53+=vec2f(h53);f54+=vec2f(h54);f55+=vec2f(h55);
+      f60+=vec2f(h60);f61+=vec2f(h61);f62+=vec2f(h62);f63+=vec2f(h63);f64+=vec2f(h64);f65+=vec2f(h65);
+      f70+=vec2f(h70);f71+=vec2f(h71);f72+=vec2f(h72);f73+=vec2f(h73);f74+=vec2f(h74);f75+=vec2f(h75);
+  }
+  let d1b = load_w_row(U.wo1.w, cg); let wx = load_w_row(U.wo2.x, cg); let wy = load_w_row(U.wo2.x + 48u, cg); let d2b = W[U.wo2.y];
+  let d0=dir_row_dot_f(FRow(f00,f01,f02,f03,f04,f05),d1b,wx,wy); let d1=dir_row_dot_f(FRow(f10,f11,f12,f13,f14,f15),d1b,wx,wy);
+  let d2=dir_row_dot_f(FRow(f20,f21,f22,f23,f24,f25),d1b,wx,wy); let d3=dir_row_dot_f(FRow(f30,f31,f32,f33,f34,f35),d1b,wx,wy);
+  let d4=dir_row_dot_f(FRow(f40,f41,f42,f43,f44,f45),d1b,wx,wy); let d5=dir_row_dot_f(FRow(f50,f51,f52,f53,f54,f55),d1b,wx,wy);
+  let d6=dir_row_dot_f(FRow(f60,f61,f62,f63,f64,f65),d1b,wx,wy); let d7=dir_row_dot_f(FRow(f70,f71,f72,f73,f74,f75),d1b,wx,wy);
+  let ox0=rowsum8(vec4f(d0.x,d1.x,d2.x,d3.x),t); let oy0=rowsum8(vec4f(d0.y,d1.y,d2.y,d3.y),t);
+  let ox1=rowsum8(vec4f(d4.x,d5.x,d6.x,d7.x),t); let oy1=rowsum8(vec4f(d4.y,d5.y,d6.y,d7.y),t);
+  let r = row0 + 8u * rg;
+  if (cg == 0u) {
+    if (r+0u<n){PS[ps(S_DIR,r+0u)]=vec2f(tanh_s(ox0.x+d2b.x),tanh_s(oy0.x+d2b.y));} if (r+1u<n){PS[ps(S_DIR,r+1u)]=vec2f(tanh_s(ox0.y+d2b.x),tanh_s(oy0.y+d2b.y));}
+    if (r+2u<n){PS[ps(S_DIR,r+2u)]=vec2f(tanh_s(ox0.z+d2b.x),tanh_s(oy0.z+d2b.y));} if (r+3u<n){PS[ps(S_DIR,r+3u)]=vec2f(tanh_s(ox0.w+d2b.x),tanh_s(oy0.w+d2b.y));}
+    if (r+4u<n){PS[ps(S_DIR,r+4u)]=vec2f(tanh_s(ox1.x+d2b.x),tanh_s(oy1.x+d2b.y));} if (r+5u<n){PS[ps(S_DIR,r+5u)]=vec2f(tanh_s(ox1.y+d2b.x),tanh_s(oy1.y+d2b.y));}
+    if (r+6u<n){PS[ps(S_DIR,r+6u)]=vec2f(tanh_s(ox1.z+d2b.x),tanh_s(oy1.z+d2b.y));} if (r+7u<n){PS[ps(S_DIR,r+7u)]=vec2f(tanh_s(ox1.w+d2b.x),tanh_s(oy1.w+d2b.y));}
+  }
 }
 // features -> encoder (e1 fp32, e2 4x24 HFMA2->fp32) -> h0 and y0 = LN1; coarse cluster ids and ranks
 @compute @workgroup_size(32)
@@ -2610,11 +4009,7 @@ fn k_encode(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wid:
     TA[(c2+2u)*4u+rg]=H8(vec2<f16>(f16(silu(r0.c5.x)),f16(silu(r1.c5.x))),vec2<f16>(f16(silu(r2.c5.x)),f16(silu(r3.c5.x))),vec2<f16>(f16(silu(r4.c5.x)),f16(silu(r5.c5.x))),vec2<f16>(f16(silu(r6.c5.x)),f16(silu(r7.c5.x))));
     TA[(c2+3u)*4u+rg]=H8(vec2<f16>(f16(silu(r0.c5.y)),f16(silu(r1.c5.y))),vec2<f16>(f16(silu(r2.c5.y)),f16(silu(r3.c5.y))),vec2<f16>(f16(silu(r4.c5.y)),f16(silu(r5.c5.y))),vec2<f16>(f16(silu(r6.c5.y)),f16(silu(r7.c5.y))));
     workgroupBarrier();
-    let x = ffrag_add_bias(mm_TA_f32(U.wo0.z >> 1u, 24u, rg, cg), U.wo0.w, cg);
-    store_f(U.xo.x * 2u, x, row0, n, rg, cg);
-    let o0 = U.blk[0];
-    let y = layer_norm_f(x, o0.x, o0.y, t, cg);
-    store_f(U.xo.y * 2u, y, row0, n, rg, cg);
+    enc_e2_ln_store(row0, n, t, rg, cg);
     workgroupBarrier();
   }
 }
@@ -2739,8 +4134,7 @@ fn k_coarse_block(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id
     workgroupBarrier();
     block_mlp_put_ta_c(1u + L, U.cdelta[L], row0, count, rg, cg);
     workgroupBarrier();
-    let d = ffrag_add_bias(mm_TA_f32(o2.z >> 1u, 24u, rg, cg), o2.w, cg);
-    store_c_f(U.cdelta[L], d, row0, count, rg, cg);
+    back_c_store(o2.z >> 1u, o2.w, U.cdelta[L], row0, count, rg, cg);
     workgroupBarrier();
   }
 }
@@ -2822,7 +4216,7 @@ fn k_post_pre(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wi
   }
 }
 
-// post block, output norm, pooled output sum, direction head (exact FP32 accum, zero by-value FFrag!)
+// post block, output norm, pooled output sum, direction head (100% in-place FP32, zero by-value FFrag!)
 @compute @workgroup_size(32)
 fn k_post_block(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
   let n = N(); let rg = t >> 3u; let cg = t & 7u;
@@ -2835,19 +4229,7 @@ fn k_post_block(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) 
     workgroupBarrier();
     block_mlp_post_pool_ta(U.xo.x * 2u, row0, n, wid.x, tile, t, rg, cg);
     workgroupBarrier();
-    let hd = mm_TA_f32(U.wo1.z >> 1u, 24u, rg, cg);
-    let d1b = load_w_row(U.wo1.w, cg); let wx = load_w_row(U.wo2.x, cg); let wy = load_w_row(U.wo2.x + 48u, cg); let d2b = W[U.wo2.y];
-    let d0=dir_row_dot_f(hd.r0,d1b,wx,wy); let d1=dir_row_dot_f(hd.r1,d1b,wx,wy); let d2=dir_row_dot_f(hd.r2,d1b,wx,wy); let d3=dir_row_dot_f(hd.r3,d1b,wx,wy);
-    let d4=dir_row_dot_f(hd.r4,d1b,wx,wy); let d5=dir_row_dot_f(hd.r5,d1b,wx,wy); let d6=dir_row_dot_f(hd.r6,d1b,wx,wy); let d7=dir_row_dot_f(hd.r7,d1b,wx,wy);
-    let ox0=rowsum8(vec4f(d0.x,d1.x,d2.x,d3.x),t); let oy0=rowsum8(vec4f(d0.y,d1.y,d2.y,d3.y),t);
-    let ox1=rowsum8(vec4f(d4.x,d5.x,d6.x,d7.x),t); let oy1=rowsum8(vec4f(d4.y,d5.y,d6.y,d7.y),t);
-    let r = row0 + 8u * rg;
-    if (cg == 0u) {
-      if (r+0u<n){PS[ps(S_DIR,r+0u)]=vec2f(tanh_s(ox0.x+d2b.x),tanh_s(oy0.x+d2b.y));} if (r+1u<n){PS[ps(S_DIR,r+1u)]=vec2f(tanh_s(ox0.y+d2b.x),tanh_s(oy0.y+d2b.y));}
-      if (r+2u<n){PS[ps(S_DIR,r+2u)]=vec2f(tanh_s(ox0.z+d2b.x),tanh_s(oy0.z+d2b.y));} if (r+3u<n){PS[ps(S_DIR,r+3u)]=vec2f(tanh_s(ox0.w+d2b.x),tanh_s(oy0.w+d2b.y));}
-      if (r+4u<n){PS[ps(S_DIR,r+4u)]=vec2f(tanh_s(ox1.x+d2b.x),tanh_s(oy1.x+d2b.y));} if (r+5u<n){PS[ps(S_DIR,r+5u)]=vec2f(tanh_s(ox1.y+d2b.x),tanh_s(oy1.y+d2b.y));}
-      if (r+6u<n){PS[ps(S_DIR,r+6u)]=vec2f(tanh_s(ox1.z+d2b.x),tanh_s(oy1.z+d2b.y));} if (r+7u<n){PS[ps(S_DIR,r+7u)]=vec2f(tanh_s(ox1.w+d2b.x),tanh_s(oy1.w+d2b.y));}
-    }
+    dir_head_store(row0, n, t, rg, cg);
     workgroupBarrier();
   }
 }

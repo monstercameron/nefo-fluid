@@ -31,7 +31,7 @@ CONFIG = {
     "iteration_budgets": [5, 10, 20],
     "hz_range": [100, 400],           # time steps sampled log-uniform between 1/hz_max and 1/hz_min
     "horizons": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512],
-    "horizon_caps": {128: 3, 256: 2, 512: 2},
+    "horizon_caps": {128: 3, 256: 2, 512: 2, 1024: 2, 2048: 2},   # 1024/2048 capped since round 6
     "horizon_unlock_steps": 1500,
     "horizon_max_active": 7,
     "stiffness_scale_start": 0.01,
@@ -61,7 +61,18 @@ CONFIG = {
     "variety_gallery": 0.35,          # --variety: chance of a gallery scene (scenarios.BUILDERS, rescaled / mirrored)
     "variety_disturbed": 0.3,         # --variety: chance an episode gets mid-episode pokes / kicks / drops
     "variety_poke_rate": 1.5,         # --variety: disturbances per simulated second in a disturbed episode
+    "k_water": 0.0,                   # --k-water: physical density stiffness k (m^2/s^2); 0 = the ratio sampler
+    "mode_prob": 0.0,                 # --mode-prob: share of --variety scenes that are long-wavelength mode scenes
 }
+
+
+def stiffness_ratio(rng: random.Random, dt, spacing):
+    """Density stiffness ratio R = k dt^2 / s^2. With --k-water, k is that physical value at every spacing and dt
+    (round 6: the ratio sampler gives k depending on resolution and excludes base R < 300); else R is sampled
+    log-uniform in [3e2, 1e4] as if at 200 Hz, so changing dt keeps the same fluid."""
+    if CONFIG["k_water"]:
+        return CONFIG["k_water"] * dt * dt / (spacing * spacing)
+    return math.exp(rng.uniform(math.log(3e2), math.log(1e4))) * (200 * dt) ** 2
 
 
 def random_scene(rng: random.Random) -> Scene:
@@ -111,7 +122,7 @@ def random_scene(rng: random.Random) -> Scene:
         tank_width=tank, blocks=blocks, spacing=spacing,
         dt=dt,
         # physical stiffness k = ratio s^2/dt^2 sampled as if at 200 Hz, so changing dt keeps the same fluid
-        stiffness_ratio=math.exp(rng.uniform(math.log(3e2), math.log(1e4))) * (200 * dt) ** 2,
+        stiffness_ratio=stiffness_ratio(rng, dt, spacing),
         wall_ratio=1e3 * (200 * dt) ** 2,   # physical wall stiffness, as sweep.scene_at evaluates it
         viscosity=math.exp(rng.uniform(math.log(0.1), math.log(10.0))) if viscous else 0.0,
         augmented=rng.random() < CONFIG["augmented_probability"],
@@ -171,12 +182,71 @@ def gallery_scene(rng: random.Random, spacing):
     return tank, spacing, blocks, obstacles, scene.block_materials, scene.immiscibility, recycle
 
 
+def _snap(value, spacing):
+    return max(1, round(value / spacing)) * spacing
+
+
+def mode_scene(rng: random.Random, spacing):
+    """--mode-prob (round 6): a scene dominated by one long-wavelength pressure mode, the ones the learned solver
+    leaves unconverged (waves die, U-tube levels never cross). Returns (tank, spacing, blocks, obstacles).
+      perturbed  a pool whose surface is a sine (depth 0.08-0.4 m, wavelength 0.2-1 tank, amplitude 10-50% depth)
+      tilted     a pool with a planar tilted surface (end-to-end drop up to 80% of the depth)
+      wave       a piston paddle (stroke 3-12 cm, period 0.6-2 s) in a 0.12-0.35 m deep tank, a beach half the time
+      utube      two arms (15-35% of the tank each) with unequal levels, joined under a divider by a throat 4 spacings
+                 to 0.2 m high
+    The spacing grows if needed to stay within --max-particles; block edges sit on the lattice (no overlaps)."""
+    kind = rng.choice(("perturbed", "tilted", "wave", "utube"))
+    obstacles = ()
+    if kind in ("perturbed", "tilted"):
+        tank, depth = rng.uniform(0.8, 2.4), rng.uniform(0.08, 0.4)
+        if kind == "perturbed":
+            wavelength, amplitude, phase = rng.uniform(0.2, 1.0) * tank, rng.uniform(0.1, 0.5) * depth, \
+                rng.uniform(0, 2 * math.pi)
+            height = lambda x: depth + amplitude * math.sin(2 * math.pi * x / wavelength + phase)   # noqa: E731
+        else:
+            drop = rng.uniform(-0.8, 0.8) * depth
+            height = lambda x: depth + drop * (x / tank - 0.5)   # noqa: E731
+        spacing = max(spacing, math.sqrt(tank * depth * 1.3 / CONFIG["max_particles"]))
+        column = 4 * spacing
+        columns = max(4, int(tank / column))
+        tank = columns * column
+        blocks = [(i * column, 0.0, column, _snap(max(height((i + 0.5) * column), 2 * spacing), spacing), 0.0, 0.0)
+                  for i in range(columns)]
+    elif kind == "wave":
+        tank, depth = rng.uniform(1.2, 2.4), rng.uniform(0.12, 0.35)
+        stroke, period = rng.uniform(0.03, 0.12), rng.uniform(0.6, 2.0)
+        spacing = max(spacing, math.sqrt(tank * depth / CONFIG["max_particles"]))
+        x0 = 0.02 + stroke
+        obstacles = (scenarios.box(x0, 0.0, x0 + 0.06, depth + 0.3, {"dx": stroke, "period": period,
+                                                                       "phase": rng.uniform(0, 2 * math.pi)}),)
+        if rng.random() < 0.5:   # sloping beach at the far wall, as the gallery's wave tank
+            obstacles += (("box", tank - 0.2, 0.0, 0.5, 0.15, math.atan2(0.4, 0.8)),)
+        start = _snap(x0 + 0.06 + stroke + spacing, spacing)
+        blocks = [(start, 0.0, _snap(tank - start, spacing), _snap(depth, spacing), 0.0, 0.0)]
+    else:
+        tank = rng.uniform(0.6, 1.4)
+        spacing = max(spacing, math.sqrt(tank * 0.7 / CONFIG["max_particles"]))
+        left, right = _snap(rng.uniform(0.15, 0.35) * tank, spacing), _snap(rng.uniform(0.15, 0.35) * tank, spacing)
+        tank = _snap(tank, spacing)
+        throat = _snap(rng.uniform(4 * spacing, 0.2), spacing)
+        high, low = rng.uniform(throat + 0.15, 0.7), rng.uniform(throat + 0.02, throat + 0.15)
+        if rng.random() < 0.5:
+            high, low = low, high
+        obstacles = (scenarios.box(left, throat, tank - right, 2.0),)
+        blocks = [(0.0, 0.0, left, _snap(high, spacing), 0.0, 0.0),
+                  (left, 0.0, tank - left - right, throat, 0.0, 0.0),
+                  (tank - right, 0.0, right, _snap(low, spacing), 0.0, 0.0)]
+    return tank, spacing, blocks, obstacles
+
+
 def variety_scene(rng: random.Random, tank, spacing, blocks, viscous, dt) -> "TrainScene":
     """--variety (owner, 2026-12-14): gallery geometry, mid-episode disturbances, viscosity log-uniform 0.1-100/s
     (honey's range), and mass ratios from the materials table (water 1.0, oil 0.8, honey 1.4: fluid.py has no
     per-scene mass, so 0.7-1.5 is covered only at those three values)."""
     materials, immiscibility, obstacles, recycle = (), 0.0, (), None
-    if rng.random() < CONFIG["variety_gallery"]:
+    if CONFIG["mode_prob"] and rng.random() < CONFIG["mode_prob"]:
+        tank, spacing, blocks, obstacles = mode_scene(rng, spacing)
+    elif rng.random() < CONFIG["variety_gallery"]:
         tank, spacing, blocks, obstacles, materials, immiscibility, recycle = gallery_scene(rng, spacing)
     elif rng.random() < 0.5:
         if rng.random() < 0.5:
@@ -188,7 +258,7 @@ def variety_scene(rng: random.Random, tank, spacing, blocks, viscous, dt) -> "Tr
     viscosity = math.exp(rng.uniform(math.log(0.1), math.log(100.0))) if viscous else 0.0
     return TrainScene(
         tank_width=tank, blocks=blocks, spacing=spacing, dt=dt,
-        stiffness_ratio=math.exp(rng.uniform(math.log(3e2), math.log(1e4))) * (200 * dt) ** 2,
+        stiffness_ratio=stiffness_ratio(rng, dt, spacing),
         wall_ratio=1e3 * (200 * dt) ** 2, viscosity=viscosity,
         augmented=rng.random() < CONFIG["augmented_probability"], jitter=rng.uniform(0.0, 0.05),
         obstacles=obstacles, block_materials=materials, immiscibility=immiscibility,
@@ -336,13 +406,22 @@ def main():
                         help="Gemini's fixed-point head dx = (0.1 + 1.9 sigmoid(a)) p + pbar tanh(dir), p = -g/D")
     parser.add_argument("--variety", action="store_true",
                         help="gallery geometry, mid-episode disturbances, viscosity 0.1-100/s, oil/honey masses")
+    parser.add_argument("--mode-prob", type=float, default=0.0, metavar="P",
+                        help="--variety: share of scenes that are perturbed / tilted pools, wave tanks or U-tubes")
+    parser.add_argument("--k-water", type=float, default=0.0, metavar="K",
+                        help="physical density stiffness k in m^2/s^2 (R = k dt^2 / s^2 per episode); 0 = sampled R")
     args = parser.parse_args()
     if (args.diss_weight or args.norm_floor) and not args.unroll_step:
         parser.error("--diss-weight and --norm-floor need --unroll-step")
+    if args.mode_prob and not args.variety:
+        parser.error("--mode-prob needs --variety")
+    if args.variety and args.scenarios:
+        parser.error("--variety samples its own obstacles and materials; it does not combine with --scenarios")
     if args.unroll_step and args.terminal_work_loss:
         parser.error("--terminal-work-loss is for the one-iteration loss (not with --unroll-step)")
     for key in ("terminal_weight", "train_jacobi", "reset_history", "residual_gate", "gate_neighborhood",
-                "terminal_work_loss", "unroll_step", "diss_weight", "norm_floor", "preconditioned", "variety"):
+                "terminal_work_loss", "unroll_step", "diss_weight", "norm_floor", "preconditioned", "variety",
+                "k_water", "mode_prob"):
         CONFIG[key] = getattr(args, key)
     CONFIG["scenarios"] = [v for v in args.scenarios.split(",") if v]
     unknown = set(CONFIG["scenarios"]) - {"obstacles", "mass"}
