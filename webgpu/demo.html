@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Water tank: a learned fluid solver in your browser (WebGPU) - nefo-fluid</title>
-<meta name="description" content="A 2D water tank stepped by a learned implicit-Euler optimizer (graph network) on your GPU through WebGPU. Poke the water, switch models, iterations and stabilisers.">
+<title>Water tank: learned and classical fluid solvers in your browser (WebGPU) - nefo-fluid</title>
+<meta name="description" content="A 2D water tank on your GPU through WebGPU: a classical Position Based Fluids reference and learned implicit-Euler optimizers (graph networks). Poke the water, switch solvers, scenes and settings.">
 <style>
   :root {
     color-scheme: dark;
@@ -32,6 +32,7 @@
   .stats { position: absolute; left: 12px; top: 12px; background: rgba(9, 12, 16, 0.78); border: 1px solid var(--line);
            border-radius: 6px; padding: 10px 12px; font: 12px/1.5 var(--mono); min-width: 232px; pointer-events: none;
            backdrop-filter: blur(3px); }
+  .stats.right { left: auto; right: 12px; }
   .stats .big { font-size: 22px; line-height: 1.1; color: var(--ink); }
   .stats .big small { font-size: 12px; color: var(--ink-2); }
   .stats .row { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
@@ -57,6 +58,9 @@
   .buttons { display: flex; gap: 8px; margin-top: 16px; }
   .buttons button { flex: 1; padding: 7px 9px; color: var(--ink); }
   .note { color: var(--ink-3); font-size: 12px; margin: 14px 0 0; }
+  .model-note { color: var(--ink-2); font-size: 12px; margin: 6px 0 0; }
+  .seg button:disabled { opacity: 0.35; cursor: not-allowed; }
+  [hidden] { display: none !important; }
   .about { max-width: 1560px; margin: 0 auto; padding: 0 20px 40px; color: var(--ink-2); font-size: 13px; }
   .about p { max-width: 70rem; margin: 6px 0; }
   code { font: 12px var(--mono); color: var(--ink); }
@@ -70,7 +74,7 @@
 </head>
 <body>
 <header>
-  <h1>Water tank <span>&middot; a learned fluid solver running on your GPU (WebGPU)</span></h1>
+  <h1>Water tank <span>&middot; learned and classical fluid solvers running on your GPU (WebGPU)</span></h1>
   <nav><a href="../">Read the paper</a><a href="https://github.com/monstercameron/nefo-fluid">Source on GitHub</a></nav>
 </header>
 
@@ -104,27 +108,41 @@
   <aside>
     <h2>Model</h2>
     <select id="model" aria-label="model"></select>
-    <h2>Learned iterations K</h2>
-    <div class="seg" id="k" role="group" aria-label="learned iterations"></div>
-    <h2>Jacobi finish J</h2>
-    <div class="seg" id="j" role="group" aria-label="Jacobi iterations"></div>
-    <h2>Stabilisers</h2>
-    <label class="toggle"><input type="checkbox" id="limit"><span>Energy limiter<small>scale velocities so a step never adds mechanical energy</small></span></label>
-    <label class="toggle"><input type="checkbox" id="damp"><span>Damping<small>velocities &times; 0.99 per step</small></span></label>
+    <p class="model-note">The learned models are the research subject; the classical solver is the reference they should match.</p>
+    <div class="classical-only">
+      <h2>Substeps per frame</h2>
+      <div class="seg" id="sub" role="group" aria-label="substeps"></div>
+      <h2>Constraint iterations</h2>
+      <div class="seg" id="it" role="group" aria-label="constraint iterations per substep"></div>
+    </div>
+    <div class="learned-only">
+      <h2>Learned iterations K</h2>
+      <div class="seg" id="k" role="group" aria-label="learned iterations"></div>
+      <h2>Jacobi finish J</h2>
+      <div class="seg" id="j" role="group" aria-label="Jacobi iterations"></div>
+      <h2>Stabilisers</h2>
+      <label class="toggle"><input type="checkbox" id="limit"><span>Energy limiter<small>scale velocities so a step never adds mechanical energy</small></span></label>
+      <label class="toggle"><input type="checkbox" id="damp"><span>Damping<small>velocities &times; 0.99 per step</small></span></label>
+    </div>
     <h2>Particles</h2>
     <div class="seg" id="np" role="group" aria-label="particle count"></div>
     <h2>Scene</h2>
     <div class="seg" id="scene" role="group" aria-label="scene"></div>
     <div class="buttons"><button id="reset" type="button">Reset</button><button id="pause" type="button" aria-pressed="false">Pause</button></div>
-    <p class="note">60 Hz steps. Each step is K iterations of the graph-network optimizer plus J classical Jacobi iterations, all in WGSL compute shaders with no CPU readback.</p>
+    <p class="note learned-only">60 Hz steps. Each step is K iterations of the graph-network optimizer plus J classical Jacobi iterations, all in WGSL compute shaders with no CPU readback.</p>
+    <p class="note classical-only">60 Hz frames. Each frame is a few PBF substeps (density constraints, artificial pressure, XSPH viscosity), all in WGSL compute shaders with no CPU readback. The wave tank and U-tube need solid obstacles, which only the classical solver has so far.</p>
   </aside>
 </div>
 
 <div class="about">
-  <p>Every frame, the water advances one implicit-Euler time step (1/60 s): the new particle positions minimise an
-  energy of inertia, incompressibility and gravity, and a small graph network proposes the moves. The three models are
-  the best of the latest 10&nbsp;s energy benchmark. Without stabilisers the learned step slowly injects energy
-  (visible as spray); the limiter and damping are the runtime fixes discussed in the paper.
+  <p>The default solver is a classical reference: Position Based Fluids (Macklin &amp; M&uuml;ller 2013) with the same
+  tank, particle spacing, kernel and gravity as the learned scenes. It is not the research result; it shows what the
+  water should do (settle flat, carry waves, slosh, equalise a U-tube) so the learned models can be judged against it.</p>
+  <p>With a learned model selected, every frame advances one implicit-Euler time step (1/60 s): the new particle
+  positions minimise an energy of inertia, incompressibility and gravity, and a small graph network proposes the moves.
+  The three models are the best of the latest 10&nbsp;s energy benchmark. Without stabilisers the learned step slowly
+  injects energy (visible as spray); the limiter and damping are the runtime fixes discussed in the paper, and with
+  them the water settles too fast: waves do not yet travel as they should.
   The 4&nbsp;ms budget is the slice of a 16.7&nbsp;ms game frame a fluid could get.</p>
 </div>
 

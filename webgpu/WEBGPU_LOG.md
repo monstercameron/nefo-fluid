@@ -476,3 +476,51 @@ energy is mean |v|^2/2 + g y at 10 s (rest about 0.976):
 - The f16 module's 11 s pipeline build time; it could be cut with fewer pipelines or a cache.
 - The 1.8K step is at about 100 % of the budget, so it does not yet fit 4 ms.
 - The depth tint shows faint vertical streaks under a rippled surface.
+
+## Classical PBF reference in the demo (2026-12-14)
+
+The demo's default solver is now a classical Position Based Fluids step (Macklin & Mueller 2013), labelled
+"Classical PBF (reference)". It is the visual and numeric reference the learned models must match, not a research
+result. Code: `shaders/pbf.wgsl` (its own small module) and `PBFEngine` in `fluid.js` (additive; `FluidEngine` is
+untouched). The same renderer draws it: PS starts with positions, then velocities.
+
+**Physics** (same tank, spacing, gravity 9.81, Wendland C2 kernel with h = 2.6 spacings, lattice rest density and
+`WALL_FILL` polynomial as `sim/fluid.py`):
+- per 60 Hz frame, 4 substeps (dt = 1/240 s) of: v += g dt; x* = x + v dt from the gravitational inertial target,
+  projected onto walls and obstacles; counting sort of x* into cell order; r < h neighbour lists;
+- 6 Jacobi iterations of the one-sided density constraint C = rho/rho0 + fill - 1 (wall and obstacle fill included),
+  relaxation eps = 1 % of an interior particle's sum |grad C|^2, s_corr artificial pressure (k = 0.1 interior lambdas,
+  dq = 0.2 h, n = 4), under-relaxation omega = 0.8, move cap 0.5 spacings, projection after every iteration;
+- v = (x* - x)/dt, then XSPH (c = 0.02). Vorticity confinement is implemented but off (`?vort=`).
+- Solid boxes (rotated, optionally swaying) for the new scenes: wave tank (paddle 0.1 m, 1.2 s, and a 1:2 beach,
+  `sim/scenarios.py wave_tank`) and U-tube (`u_tube`). The learned WGSL engine has no obstacles, so those scenes are
+  disabled for the learned models.
+- Tuning (1.8K pool, 3 x 4 iterations, mean RMS speed 4-6 s): omega 1: 0.016 m/s; s_corr off: 0.049 (clumping
+  jitter); omega 0.7-0.8: 0.003. Substeps cut the gravity compression more than iterations.
+
+**Measured** (browser pane, Chrome/Dawn, NVIDIA RTX Spark N1X, GPU shared; positions read back from the GPU after
+frames stepped from a script; 4 substeps x 6 iterations):
+
+| check | 1,800 | 5,000 |
+|---|---|---|
+| still pool: RMS speed at 3 s | 0.0049 m/s | 0.0058 m/s |
+| still pool: RMS speed 7-10 s (max speed) | <= 0.0016 m/s (<= 0.007) | <= 0.0023 m/s (<= 0.009) |
+| still pool: mean height vs rest lattice | -0.9 % | -1.8 % |
+| dam break: front (p98 of x, y < 0.1 m) at 0.3 / 0.4 / 0.5 s | 1.02 / 1.37 / 1.57 m | 1.01 / 1.37 / 1.57 m |
+| dam break: RMS speed at 10 / 15 s | 0.030 / 0.005 m/s | 0.049 / 0.039 m/s (slow slosh mode) |
+| dam break: settled mean height vs 0.1 m | -0.7 % | -1.9 % |
+
+- The exact reference front at 0.5 s is about 1.51 m; PBF is about 4 % ahead and reaches the far wall at about 0.47 s.
+  It runs up the wall (0.75 s), a breaking wave with an air pocket returns (1.4 s), and the surface sloshes (3 s).
+- Poke (5K pool, burst 2.5 m/s): a crater with a few droplets. Surface gauges 0.3 m away read +9.7 mm at 0.22 s; 0.5 m
+  away about 4 mm, with a period of about 0.5 s. It is calm again after a few seconds.
+- U-tube (1.8K): left/right levels 0.588/0.140 m -> 0.251/0.457 at 1.0 s (overshoot) -> 0.399/0.308 at 2.0 s ->
+  equal within 1 mm from 5 s (0.353 m, particle centres; about 1.5 % under the incompressible level).
+- Wave tank (5K nominal, 3,368 particles after the beach): about 7 cm crests mid-tank every 1.2 s, running up the
+  beach.
+- No NaN or explosion in any run; spray under 0.2 % except right after impacts.
+- Still surface: the top particle row has 0.6-spacing steps (partial rows), static, not jitter.
+
+**GPU time per frame** (timestamps around the whole frame pass, median (min)): dam break in flow 0.59 (0.52) ms at
+1,800, 0.72 (0.66) ms at 5,000, 0.79 (0.72) ms at 10,011. Dispatch overhead dominates; the learned K5 J1 step is
+4.0-4.6 ms at 1,800.

@@ -458,3 +458,186 @@ export class FluidEngine {
     this.whbuf?.destroy();
   }
 }
+
+// ------------------------------------------------------------------------------------------- classical PBF
+// Position Based Fluids (Macklin & Mueller 2013) on its own small WGSL module (shaders/pbf.wgsl): the demo's working
+// water reference. Same tank, spacing, gravity, Wendland kernel (2.6 spacings), lattice rest density and wall fill as
+// the learned scenes; its PS buffer starts with positions and velocities like FluidEngine's, so the same renderer
+// draws it. Scenes may add solid boxes: obstacles [[cx, cy, half_w, half_h, angle, sway_dx, period, phase], ...].
+
+export const PBF_KERNEL_RADIUS = 2.6;   // sim/fluid.py KERNEL_RADIUS
+export const PBF_WALL_FILL = [0.008884409426786843, -0.2763854905601634, 2.92397948204203, -14.100404969046,
+  33.40704954635435, -38.52987592251899, 22.530915388542834, -5.470012466055275];   // sim/fluid.py WALL_FILL
+export const PBF_DEFAULTS = {
+  substeps: 4, iterations: 6,
+  omega: 0.8,          // under-relaxation of the Jacobi position update
+  relaxation: 0.01,    // eps as a fraction of an interior particle's sum |grad C|^2 (sim/solver.py pbf_relaxation)
+  scorr: 0.1, scorrDq: 0.2,   // artificial pressure: k in units of an interior particle's lambda per unit C, dq / h
+  xsph: 0.02, vorticity: 0.0, // XSPH c; vorticity confinement eps (m/s^2 per unit curl)
+  maxMove: 0.5,        // per-iteration move cap, spacings
+  maxSpeed: 10.0,      // m/s
+  gravity: 9.81,
+};
+const PBF_SEG = 8, PBF_OBST = 4, PBF_EX = 16;
+
+export async function loadPBFSource(base = "shaders/") {
+  return fetch(base + "pbf.wgsl").then((r) => r.text());
+}
+
+// signed distance of (x, y) to obstacle o = [cx, cy, hw, hh, angle, dx, period, phase] at time t
+export function obstacleDistance(o, x, y, t = 0) {
+  const [cx0, cy, hw, hh, ang = 0, dx = 0, period = 0, phase = 0] = o;
+  const cx = period > 0 ? cx0 + dx * Math.sin(2 * Math.PI * t / period + phase) : cx0;
+  const c = Math.cos(ang), s = Math.sin(ang), rx = x - cx, ry = y - cy;
+  const qx = Math.abs(c * rx + s * ry) - hw, qy = Math.abs(-s * rx + c * ry) - hh;
+  return qx > 0 || qy > 0 ? Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) : Math.max(qx, qy);
+}
+
+export class PBFEngine {
+  constructor(device, source, scene, opts = {}) {
+    this.device = device;
+    this.scene = scene;
+    this.useF16 = false;
+    this.opts = { ...PBF_DEFAULTS, ...opts };
+    const s = scene.spacing, tw = scene.tank_width;
+    const h = (this.h = PBF_KERNEL_RADIUS * s);
+    this.rho0 = latticeRestDensity(s, h);
+    this.obstacles = (scene.obstacles ?? []).slice(0, PBF_OBST);
+    let init = initialState(scene);
+    if (this.obstacles.length) {   // drop lattice sites less than a spacing from a solid (sim/fluid.py _outside_obstacles)
+      const xs = [], vs = [];
+      for (let i = 0; i < init.x.length; i += 2) {
+        if (this.obstacles.every((o) => obstacleDistance(o, init.x[i], init.x[i + 1]) > s)) {
+          xs.push(init.x[i], init.x[i + 1]); vs.push(init.v[i], init.v[i + 1]);
+        }
+      }
+      init = { x: new Float32Array(xs), v: new Float32Array(vs) };
+    }
+    const n = (this.n = init.x.length / 2);
+    this.maxn = 64;
+    const height = 3 * Math.max(tw, Math.max(...scene.blocks.map((b) => b[1] + b[3])));
+    const gcell = h * 1.0001;
+    this.gnx = Math.floor(tw / gcell) + 4; this.gny = Math.ceil(height / gcell) + 3;
+    this.cells = this.gnx * this.gny;
+    this.pwg = cdiv(n, 256);
+    const take = (d, list) => {
+      let cur = 0;
+      for (const [name, size] of list) { d[name] = cur; cur += Math.max(Math.floor(size), 1); cur = (cur + 3) & ~3; }
+      return cur;
+    };
+    const io = (this.io = {}), fo = (this.fo = {});
+    this.iWords = take(io, [["cellof", n], ["rank", n], ["nbcnt", n], ["nb", this.maxn * n], ["gstart", this.cells],
+      ["gbsum", 4096]]);
+    this.fWords = take(fo, [["lambda", n], ["curl", n], ["part", 4 * this.pwg], ["ex", PBF_EX]]);
+    const d = device, ST = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+    const buf = (size, usage = ST) => d.createBuffer({ size: Math.max(256, Math.ceil(size / 256) * 256), usage });
+    this.ubuf = buf(16 * 21, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    this.bufs = { PS: buf(PBF_SEG * n * 8), I: buf(4 * this.iWords), A: buf(4 * this.cells), F: buf(4 * this.fWords) };
+    const C = GPUShaderStage.COMPUTE;
+    this.bgl = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: { type: "uniform" } },
+      ...[1, 2, 3, 4].map((binding) => ({ binding, visibility: C, buffer: { type: "storage" } }))] });
+    this.bindGroup = d.createBindGroup({ layout: this.bgl, entries: [this.ubuf, this.bufs.PS, this.bufs.I, this.bufs.A,
+      this.bufs.F].map((b, binding) => ({ binding, resource: { buffer: b } })) });
+    this.pipelineLayout = d.createPipelineLayout({ bindGroupLayouts: [this.bgl] });
+    this.module = d.createShaderModule({ code: source });
+    this.setSolver();
+    this.loadState(init.x, init.v);
+  }
+
+  // solver settings (any PBF_DEFAULTS key); rewrites the uniforms, takes effect on the next frame
+  setSolver(opts = {}) {
+    Object.assign(this.opts, opts);
+    const o = this.opts, s = this.scene.spacing, h = this.h, n = this.n;
+    const dt = 1 / (60 * o.substeps);
+    const wC = 7 / (Math.PI * h * h), gradC = -140 / (Math.PI * h ** 4);
+    // sum |grad_j C_i|^2 of an interior particle of the rest lattice (sim/solver.py pbf_relaxation)
+    const reach = Math.ceil(h / s) + 1;
+    let norm2 = 0;
+    for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) {
+      const r = Math.hypot(a * s, b * s);
+      if (r === 0 || r >= h) continue;
+      const g = gradC * (1 - r / h) ** 3 * r / this.rho0;
+      norm2 += g * g;
+    }
+    const shape = (q) => (1 - q) ** 4 * (1 + 4 * q);
+    const u = new Uint32Array(4 * 21), f = new Float32Array(u.buffer);
+    u.set([n, this.maxn, this.gnx, this.gny, this.cells, this.pwg, this.obstacles.length, 0,
+      this.io.cellof, this.io.rank, this.io.nbcnt, this.io.nb, this.io.gstart, this.io.gbsum, 0, 0,
+      this.fo.lambda, this.fo.curl, this.fo.part, this.fo.ex]);
+    f.set([h * 1.0001, dt, 1 / dt, o.gravity,
+      h, 1 / h, Math.fround(h) * Math.fround(h), wC,
+      gradC, 1 / this.rho0, o.relaxation * norm2, o.omega,
+      this.scene.tank_width, 0.5 * s, o.maxMove * s, o.maxSpeed,
+      o.xsph, o.vorticity, o.scorr / norm2, 1 / shape(o.scorrDq),
+      s, 1 / n, 0, 0, ...PBF_WALL_FILL], 20);
+    this.obstacles.forEach((ob, i) => {
+      const [cx, cy, hw, hh, ang = 0, dx = 0, period = 0, phase = 0] = ob;
+      f.set([cx, cy, hw, hh, ang, dx, period, phase], 52 + 8 * i);
+    });
+    this.device.queue.writeBuffer(this.ubuf, 0, u);
+  }
+
+  async compile() {
+    const info = await this.module.getCompilationInfo();
+    const errors = info.messages.filter((m) => m.type === "error");
+    if (errors.length) throw new Error(errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("\n"));
+    const list = { poke: "k_poke", clear: "k_clear_cells", predict: "k_predict", scan: "k_scan_blocks", top: "k_scan_top",
+      scatter: "k_scatter", unscratch: "k_unscratch", neighbours: "k_neighbours", curl: "k_curl", viscous: "k_viscous",
+      commit_v: "k_commit_v", stats_part: "k_stats_part", stats_total: "k_stats_total" };
+    for (const c of [2, 3]) Object.assign(list, { [`lambda${c}`]: ["k_lambda", c], [`delta${c}`]: ["k_delta", c], [`velocity${c}`]: ["k_velocity", c] });
+    this.pipelines = {};
+    await Promise.all(Object.entries(list).map(([key, e]) => {
+      const [entryPoint, cur] = Array.isArray(e) ? e : [e, null];
+      return this.device.createComputePipelineAsync({ layout: this.pipelineLayout,
+        compute: { module: this.module, entryPoint, constants: cur === null ? {} : { CUR: cur } } })
+        .then((p) => { this.pipelines[key] = p; });
+    }));
+    return this;
+  }
+
+  // one 60 Hz frame: S substeps of predict, sort, neighbours, I constraint iterations, velocity, XSPH (+ vorticity)
+  planFrame() {
+    const pw = this.pwg, o = this.opts;
+    const ops = [];
+    for (let s = 0; s < o.substeps; s++) {
+      ops.push(["clear", cdiv(this.cells, 256)], ["predict", pw], ["scan", cdiv(this.cells, 4096)], ["top", 1],
+        ["scatter", pw], ["unscratch", pw], ["neighbours", pw]);
+      let cur = 2;
+      for (let k = 0; k < o.iterations; k++) { ops.push([`lambda${cur}`, pw], [`delta${cur}`, pw]); cur = 5 - cur; }
+      ops.push([`velocity${cur}`, pw]);
+      if (o.vorticity > 0) ops.push(["curl", pw]);
+      ops.push(["viscous", pw], ["commit_v", pw]);
+    }
+    ops.push(["stats_part", pw], ["stats_total", 1]);
+    return [["pbf_frame", ops]];
+  }
+
+  planPoke() { return [["poke", [["poke", this.pwg]]]]; }
+
+  setPoke(cx, cy, radius, ux, uy, pull, burst) {
+    this.device.queue.writeBuffer(this.bufs.F, 4 * (this.fo.ex + 8), new Float32Array([cx, cy, radius, ux, uy, burst, pull]));
+  }
+
+  encode(encoder, stages, timestampWrites) { FluidEngine.prototype.encode.call(this, encoder, stages, timestampWrites); }
+
+  // positions and velocities (cell order, not the initial order); resets the substep clock
+  loadState(x, v) {
+    const n = this.n, q = this.device.queue;
+    q.writeBuffer(this.bufs.PS, 0, x);
+    q.writeBuffer(this.bufs.PS, 8 * n, v);
+    q.writeBuffer(this.bufs.F, 4 * this.fo.ex, new Float32Array(PBF_EX));
+  }
+
+  read(name, offset, size) { return FluidEngine.prototype.read.call(this, name, offset, size); }
+
+  // { x, v } Float32Array pairs (debug / measurement readback)
+  async state() {
+    const b = await this.read("PS", 0, 16 * this.n);
+    return { x: new Float32Array(b, 0, 2 * this.n), v: new Float32Array(b, 8 * this.n, 2 * this.n) };
+  }
+
+  destroy() {
+    for (const b of Object.values(this.bufs)) b.destroy();
+    this.ubuf.destroy();
+  }
+}

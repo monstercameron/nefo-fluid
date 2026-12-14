@@ -1,27 +1,38 @@
 // Public 2D water-tank demo: the learned fluid step (FluidEngine, shaders/fluid*.wgsl + extras.wgsl) at 60 Hz on
 // WebGPU, drawn as water straight from the GPU particle buffer. No CPU readback per frame: the step time comes from
 // GPU timestamps and the spray fraction is read back asynchronously every few steps.
-// URL parameters (all optional): model, k, j, n (particles), scene, limit=1, damp=1, f16=1 (fluid_f16.wgsl), sg=0.
-import { FluidEngine, loadShaderSources, loadWeights } from "./fluid.js";
+// The default "model" is the classical PBF reference (PBFEngine, shaders/pbf.wgsl): working water to compare against.
+// URL parameters (all optional): model, k, j, n (particles), scene, limit=1, damp=1, f16=1 (fluid_f16.wgsl), sg=0;
+// for PBF: sub (substeps), it (constraint iterations), vort (vorticity confinement eps).
+import { FluidEngine, PBFEngine, loadPBFSource, loadShaderSources, loadWeights } from "./fluid.js";
 
 const HZ = 60;
 const BUDGET_MS = 4.0;
 const DAMP = 0.99;
-const MODELS = {   // the top 3 of the 10 s energy bench (no limiter), with their default iteration counts
+const MODELS = {   // the classical reference, then the top 3 of the 10 s energy bench (no limiter) with their K / J
+  pbf: { classical: true, label: "Classical PBF (reference)" },
   "e5-b3-long": { K: 5, J: 1, label: "e5-b3-long" },
   "e5-b35-long-j1": { K: 5, J: 1, label: "e5-b35-long-j1" },
   "e5-b3-long-3lvl": { K: 3, J: 1, label: "e5-b3-long-3lvl (3 levels)" },
 };
 // tank 1.6 m wide; blocks (x0, y0, w, h, vx, vy) as sim/energy_bench.py (dam break, pool, drop) and sim/train.py (double)
+// wave tank and U-tube as sim/scenarios.py (solid boxes [cx, cy, half_w, half_h, angle, sway_dx, period, phase]);
+// the WGSL learned engine has no obstacles yet, so those two run on the classical solver only
 const SCENES = {
   dam: { label: "dam break", jitter: 0.05, blocks: [[0, 0, 0.4, 0.8, 0, 0]] },
   pool: { label: "still pool", jitter: 0.01, blocks: [[0, 0, 1.6, 0.25, 0, 0]] },
   drop: { label: "drop", jitter: 0.01, blocks: [[0, 0, 1.6, 0.15, 0, 0], [0.55, 0.45, 0.5, 0.2, 0, -1]] },
   double: { label: "double dam break", jitter: 0.05, blocks: [[0, 0, 0.3, 0.6, 0, 0], [1.3, 0, 0.3, 0.6, 0, 0]] },
+  wave: { label: "wave tank", jitter: 0.05, tank: 1.8, classical: true, blocks: [[0.17, 0, 1.63, 0.24, 0, 0]],
+    obstacles: [[0.08, 0.31, 0.03, 0.31, 0, 0.10, 1.2, 0], [1.5, 0, 0.62, 0.2, Math.atan2(0.4, 0.8)]] },
+  utube: { label: "U-tube", jitter: 0.05, tank: 0.9, classical: true,
+    blocks: [[0, 0, 0.3, 0.6, 0, 0], [0.3, 0, 0.3, 0.13, 0, 0], [0.6, 0, 0.3, 0.15, 0, 0]],
+    obstacles: [[0.45, 0.615, 0.15, 0.485]] },
 };
 const COUNTS = [1800, 5000, 10000];
-const TANK_W = 1.6;
-const VIEW = [-0.07, -0.07, 1.67, 0.97];    // sim-space window (x0, y0, x1, y1), metres
+const TANK_TOP = 0.9;                       // drawn glass height (m)
+const ASPECT = 1.74 / 1.04;                 // canvas aspect (demo.html)
+let VIEW = [-0.07, -0.07, 1.67, 0.97];      // sim-space window (x0, y0, x1, y1), metres: viewFor(tank width)
 const POKE_RADIUS = 0.09;
 
 const params = new URLSearchParams(location.search);
@@ -33,8 +44,15 @@ function sceneOf(name, count) {
   const def = SCENES[name];
   const area = def.blocks.reduce((a, b) => a + b[2] * b[3], 0);
   const factor = (HZ / 200) ** 2;
-  return { tank_width: TANK_W, blocks: def.blocks, spacing: Math.sqrt(area / count), dt: 1 / HZ,
-    stiffness_ratio: 3.0e3 * factor, wall_ratio: 1.0e3 * factor, viscosity: 0.0, jitter: def.jitter };
+  return { tank_width: def.tank ?? 1.6, blocks: def.blocks, spacing: Math.sqrt(area / count), dt: 1 / HZ,
+    stiffness_ratio: 3.0e3 * factor, wall_ratio: 1.0e3 * factor, viscosity: 0.0, jitter: def.jitter,
+    obstacles: def.obstacles ?? [] };
+}
+
+// the tank plus a 7 cm margin, centred, at the canvas aspect
+function viewFor(tw) {
+  const w = Math.max(tw + 0.14, (TANK_TOP + 0.14) * ASPECT), x0 = tw / 2 - w / 2;
+  return [x0, -0.07, x0 + w, -0.07 + w / ASPECT];
 }
 
 // ------------------------------------------------------------------------------------------------- device
@@ -98,7 +116,7 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
 }`;
 
 const COMPOSITE_WGSL = `
-struct CU { view: vec4f, px: vec4f, ptr: vec4f, tank: vec4f }
+struct CU { view: vec4f, px: vec4f, ptr: vec4f, tank: vec4f, info: vec4f, ob: array<vec4f, 8> }
 @group(0) @binding(0) var<uniform> cu: CU;
 @group(0) @binding(1) var dens: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -111,6 +129,16 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
   return o;
 }
 fn band(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }
+fn obstacle_sdf(o: u32, p: vec2f, t: f32) -> f32 {   // shaders/pbf.wgsl obstacle()
+  let a = cu.ob[2u * o];
+  let b = cu.ob[2u * o + 1u];
+  var c = a.xy;
+  if (b.z > 0.0) { c.x += b.y * sin(6.283185307 * t / b.z + b.w); }
+  let r = p - c;
+  let l = vec2f(cos(b.x) * r.x + sin(b.x) * r.y, -sin(b.x) * r.x + cos(b.x) * r.y);
+  let q = abs(l) - a.zw;
+  return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
+}
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let thr = cu.px.z;
   let tw = cu.tank.x;
@@ -147,6 +175,14 @@ fn band(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }
   let inWall = (p.x < 0.0 && p.x > -wall && p.y > -wall && p.y < top) || (p.x > tw && p.x < tw + wall && p.y > -wall && p.y < top)
     || (p.y < 0.0 && p.y > -wall && p.x > -wall && p.x < tw + wall);
   if (inWall) { col = mix(col, vec3f(0.55, 0.70, 0.78), 0.22); }
+  // solid obstacles (paddle, beach, divider), clipped to the tank
+  for (var o = 0u; o < u32(cu.info.x); o++) {
+    let sd = obstacle_sdf(o, p, cu.tank.w);
+    let clip = step(-wall, p.x) * step(p.x, tw + wall) * step(-wall, p.y) * step(p.y, top);
+    let fillv = (1.0 - smoothstep(-aa, aa, sd)) * clip;
+    col = mix(col, vec3f(0.30, 0.33, 0.36) + 0.05 * (1.0 - i.uv.y), fillv);
+    col = mix(col, vec3f(0.80, 0.90, 0.96), 0.5 * band(sd, 1.2 * aa) * clip);
+  }
   let edges = max(max(band(p.x, aa) * step(-wall, p.y) * step(p.y, top), band(p.x - tw, aa) * step(-wall, p.y) * step(p.y, top)),
     band(p.y, aa) * step(0.0, p.x) * step(p.x, tw));
   let outer = max(max(band(p.x + wall, aa) * step(-wall, p.y) * step(p.y, top), band(p.x - tw - wall, aa) * step(-wall, p.y) * step(p.y, top)),
@@ -182,7 +218,8 @@ class WaterRenderer {
     });
     this.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     this.splatU = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.compU = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.compU = device.createBuffer({ size: 208, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.time = 0;
     this.pointer = [0, 0, POKE_RADIUS, 0];
   }
 
@@ -215,11 +252,14 @@ class WaterRenderer {
 
   encode(enc) {
     this._resize();
-    const f = new Float32Array(16);
+    const f = new Float32Array(52);
+    const obs = this.engine?.scene.obstacles ?? [];
     f.set(VIEW, 0);
     f.set([this.canvas.width, this.canvas.height, THRESHOLD, 0], 4);
     f.set(this.pointer, 8);
-    f.set([TANK_W, 0.9, 0.022, 0], 12);
+    f.set([this.engine?.scene.tank_width ?? 1.6, TANK_TOP, 0.022, this.time], 12);
+    f[16] = Math.min(obs.length, 4);
+    obs.slice(0, 4).forEach((o, i) => f.set([...o, 0, 0, 0, 0, 0].slice(0, 8), 20 + 8 * i));
     this.device.queue.writeBuffer(this.compU, 0, f);
     let pass = enc.beginRenderPass({ colorAttachments: [{ view: this.texView, clearValue: { r: 0, g: 0, b: 0, a: 0 },
       loadOp: "clear", storeOp: "store" }] });
@@ -316,42 +356,53 @@ async function main() {
   device.addEventListener?.("uncapturederror", (ev) => console.error("WebGPU error:", ev.error?.message));
 
   const st = {
-    model: MODELS[params.get("model")] ? params.get("model") : "e5-b3-long",
+    model: MODELS[params.get("model")] ? params.get("model") : "pbf",
     scene: SCENES[params.get("scene")] ? params.get("scene") : "dam",
     count: COUNTS.includes(+params.get("n")) ? +params.get("n") : 1800,
     K: 5, J: 1,
     limit: params.get("limit") === "1", damp: params.get("damp") === "1",
     paused: false,
+    sub: [2, 3, 4].includes(+params.get("sub")) ? +params.get("sub") : 4,
+    it: [2, 3, 4, 6, 8].includes(+params.get("it")) ? +params.get("it") : 6,
+    vort: params.has("vort") ? Math.max(+params.get("vort") || 0, 0) : 0,
   };
-  st.K = MODELS[st.model].K; st.J = MODELS[st.model].J;
+  const classical = () => !!MODELS[st.model].classical;
+  if (SCENES[st.scene].classical && !classical()) st.scene = "dam";
+  st.K = MODELS[st.model].K ?? 5; st.J = MODELS[st.model].J ?? 1;
   if (params.has("k")) st.K = Math.min(Math.max(+params.get("k") || st.K, 1), 10);
   if (params.has("j")) st.J = Math.min(Math.max(+params.get("j") || 0, 0), 2);
 
   $("status").textContent = "loading shaders...";
-  const src = await loadShaderSources("shaders/");
+  const [src, pbfSrc] = await Promise.all([loadShaderSources("shaders/"), loadPBFSource("shaders/")]);
   const renderer = new WaterRenderer(device, $("tank"));
   const timer = gpu.timestamps ? new StepTimer(device) : null;
   const nets = {};
-  let engine = null, building = null, samples = [], steps = 0, spray = NaN, energy = NaN, statsBusy = false;
+  let engine = null, building = null, samples = [], steps = 0, spray = NaN, energy = NaN, meanY = NaN, vmax = NaN, statsBusy = false;
   const statsBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
 
+  const pbfOpts = () => ({ substeps: st.sub, iterations: st.it, vorticity: st.vort });
   async function rebuild() {
     const want = `${st.model}|${st.scene}|${st.count}`;
     building = want;
     $("status").textContent = `loading ${st.model}...`;
-    nets[st.model] ??= await loadWeights(`weights/${st.model}`);
+    if (!classical()) nets[st.model] ??= await loadWeights(`weights/${st.model}`);
     if (building !== want) return;
     $("status").textContent = "compiling...";
     const scene = sceneOf(st.scene, st.count);
     const t0 = performance.now();
-    const e = new FluidEngine(device, nets[st.model], src, scene, { useSG: gpu.useSG, useF16: params.get("f16") === "1" ? null : false });
+    const e = classical() ? new PBFEngine(device, pbfSrc, scene, pbfOpts())
+      : new FluidEngine(device, nets[st.model], src, scene, { useSG: gpu.useSG, useF16: params.get("f16") === "1" ? null : false });
     await e.compile();
     if (building !== want) { e.destroy(); return; }
     engine?.destroy();
     engine = e;
-    engine.setControls({ limit: st.limit, damp: st.damp ? DAMP : 1 });
+    window.__engine = engine;   // console / measurement access (engine.state() reads positions and velocities)
+    if (!classical()) engine.setControls({ limit: st.limit, damp: st.damp ? DAMP : 1 });
+    VIEW = viewFor(scene.tank_width);
+    document.querySelector(".stats").classList.toggle("right", st.scene === "wave");   // keep the paddle in view
+    renderer.time = 0;
     renderer.attach(engine);
-    samples = []; steps = 0; spray = NaN; energy = NaN;
+    samples = []; steps = 0; spray = NaN; energy = NaN; meanY = NaN; vmax = NaN;
     building = null;
     $("status").textContent = "";
     console.info(`engine ready: ${engine.n} particles, ${(performance.now() - t0).toFixed(0)} ms to build, f16 ${engine.useF16}, subgroups ${gpu.useSG}`);
@@ -361,16 +412,30 @@ async function main() {
   const setK = segmented("k", [2, 3, 4, 5, 6, 8].map((k) => [k, String(k)]), st.K, (v) => { st.K = +v; samples = []; });
   const setJ = segmented("j", [[0, "0"], [1, "1"], [2, "2"]], st.J, (v) => { st.J = +v; samples = []; });
   segmented("np", COUNTS.map((c) => [c, c.toLocaleString("en-US")]), st.count, (v) => { st.count = +v; rebuild(); });
-  segmented("scene", Object.entries(SCENES).map(([k, s]) => [k, s.label]), st.scene, (v) => { st.scene = v; rebuild(); });
+  const setScene = segmented("scene", Object.entries(SCENES).map(([k, s]) => [k, s.label]), st.scene, (v) => { st.scene = v; rebuild(); });
+  segmented("sub", [2, 3, 4].map((v) => [v, String(v)]), st.sub, (v) => { st.sub = +v; engine?.setSolver?.(pbfOpts()); samples = []; });
+  segmented("it", [2, 3, 4, 6, 8].map((v) => [v, String(v)]), st.it, (v) => { st.it = +v; engine?.setSolver?.(pbfOpts()); samples = []; });
+  // classical-only scenes are disabled for the learned models; learned-only controls hide for the classical solver
+  const modeUI = () => {
+    for (const el of document.querySelectorAll(".learned-only")) el.hidden = classical();
+    for (const el of document.querySelectorAll(".classical-only")) el.hidden = !classical();
+    for (const b of $("scene").children) {
+      b.disabled = !classical() && !!SCENES[b.dataset.value].classical;
+      b.title = b.disabled ? "classical solver only: the WebGPU learned engine has no solid obstacles yet" : "";
+    }
+  };
   const modelSel = $("model");
   for (const [k, m] of Object.entries(MODELS)) modelSel.add(new Option(m.label, k, false, k === st.model));
   modelSel.onchange = () => {
     st.model = modelSel.value;
-    st.K = MODELS[st.model].K; st.J = MODELS[st.model].J;
+    st.K = MODELS[st.model].K ?? st.K; st.J = MODELS[st.model].J ?? st.J;
     setK(st.K); setJ(st.J);
+    if (SCENES[st.scene].classical && !classical()) { st.scene = "dam"; setScene(st.scene); }
+    modeUI();
     rebuild();
   };
-  const controls = () => engine?.setControls({ limit: st.limit, damp: st.damp ? DAMP : 1 });
+  modeUI();
+  const controls = () => { if (!classical()) engine?.setControls({ limit: st.limit, damp: st.damp ? DAMP : 1 }); };
   $("limit").checked = st.limit; $("damp").checked = st.damp;
   $("limit").onchange = () => { st.limit = $("limit").checked; controls(); };
   $("damp").onchange = () => { st.damp = $("damp").checked; controls(); };
@@ -425,18 +490,24 @@ async function main() {
       // decay the drag velocity when the pointer stops moving
       if (now - ptr.t > 60) { ptr.vx *= 0.5; ptr.vy *= 0.5; }
       let plan = [];
-      if (ptr.down) {
+      const cls = engine instanceof PBFEngine;
+      if (ptr.down || ptr.burst) {   // a click shorter than a frame still splashes
         const sp = Math.hypot(ptr.vx, ptr.vy), cap = Math.min(1, 4 / Math.max(sp, 1e-6));
         engine.setPoke(ptr.x, ptr.y, POKE_RADIUS, ptr.vx * cap, ptr.vy * cap, sp > 0.05 ? 0.4 : 0, ptr.burst ? 2.5 : 0);
         ptr.burst = false;
         plan = plan.concat(engine.planPoke());
       }
-      if (st.limit) plan = plan.concat(engine.planEnergyStart());
-      plan = plan.concat(engine.planStep(st.K, st.J), engine.planEnergyEnd(st.limit || st.damp));
+      if (cls) {
+        plan = plan.concat(engine.planFrame());
+      } else {
+        if (st.limit) plan = plan.concat(engine.planEnergyStart());
+        plan = plan.concat(engine.planStep(st.K, st.J), engine.planEnergyEnd(st.limit || st.damp));
+      }
       const tw = timer?.writes();
       engine.encode(enc, plan, tw);
       if (tw) pending = timer.finish(enc);
       steps++;
+      renderer.time = steps / HZ;
       if (steps % 10 === 0 && !statsBusy) {
         enc.copyBufferToBuffer(engine.bufs.F, 4 * engine.fo.ex, statsBuf, 0, 32);
         statsBusy = true;
@@ -445,7 +516,7 @@ async function main() {
           const v = new Float32Array(statsBuf.getMappedRange().slice(0));
           statsBuf.unmap();
           statsBusy = false;
-          if (eng === engine) { spray = v[4]; energy = v[2] + 9.81 * v[3]; }
+          if (eng === engine) { spray = v[4]; energy = v[2] + 9.81 * v[3]; meanY = v[3]; vmax = eng instanceof PBFEngine ? v[5] : NaN; }
         }).catch(() => { statsBusy = false; }));
       }
     }
@@ -467,15 +538,17 @@ async function main() {
     $("s-bar").style.width = `${Math.min(100, Number.isFinite(pct) ? pct : 0)}%`;
     $("s-bar").classList.toggle("over", pct > 100);
     $("s-src").textContent = timer ? "GPU timestamps" : "CPU timed (no timestamp-query)";
-    $("s-model").textContent = st.model;
-    $("s-kj").textContent = `K ${st.K} · J ${st.J}`;
+    const cls = engine instanceof PBFEngine;
+    $("s-model").textContent = cls ? "classical PBF" : st.model;
+    $("s-kj").textContent = cls ? `${st.sub} substeps × ${st.it}` : `K ${st.K} · J ${st.J}`;
     $("s-n").textContent = engine.n.toLocaleString("en-US");
     $("s-spray").textContent = Number.isFinite(spray) ? `${(100 * spray).toFixed(1)}%` : "–";
     $("s-fps").textContent = fps.toFixed(0);
     $("s-t").textContent = `${(steps / HZ).toFixed(1)} s`;
-    $("s-stab").textContent = [st.limit && "limiter", st.damp && "damping"].filter(Boolean).join(" + ") || "off";
+    $("s-stab").textContent = cls ? "none needed" : [st.limit && "limiter", st.damp && "damping"].filter(Boolean).join(" + ") || "off";
     window.__demo = { ms_median: med, ms_min: Math.min(...samples), pct_budget: pct, fps, particles: engine.n, model: st.model,
-      K: st.K, J: st.J, limit: st.limit, damp: st.damp, spray, energy, steps, scene: st.scene, f16: engine.useF16, subgroups: gpu.useSG, gpu: gpu.gpu };
+      K: st.K, J: st.J, limit: st.limit, damp: st.damp, spray, energy, steps, scene: st.scene, f16: engine.useF16, subgroups: gpu.useSG, gpu: gpu.gpu,
+      substeps: st.sub, iterations: st.it, mean_y: meanY, vmax };
   }
   $("gpu").textContent = gpu.gpu;
   requestAnimationFrame(frame);

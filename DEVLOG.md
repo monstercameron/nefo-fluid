@@ -843,3 +843,15 @@ render looks and works like a real fish tank but in real time".
 - **Precision:** the demo uses the fp32 module by default. The f16 module's pipelines took 11 s to build in Chrome,
   against 1.1 s for fp32.
 - Details are in `webgpu/WEBGPU_LOG.md`, "Public demo".
+
+### 2026-12-14: classical PBF reference in the WebGPU demo (agent: classical water solver)
+- The demo's default is now "Classical PBF (reference)": Position Based Fluids in WGSL (`webgpu/shaders/pbf.wgsl`,
+  `PBFEngine` in `webgpu/fluid.js`), with the learned scenes' tank, spacing, gravity, kernel and wall fill. The page
+  says the learned models are the research subject and the classical solver is the reference.
+- 4 substeps x 6 iterations, omega 0.8, s_corr, XSPH 0.02, starting each substep from the gravitational inertial
+  target and projecting walls and obstacles after every iteration (the two `pbf_step` flaws in `sim/solver.py`).
+- New scenes (classical only, the learned WGSL engine has no obstacles): wave tank (paddle + beach) and U-tube.
+- Results (1.8K / 5K): still-pool RMS 0.005 / 0.006 m/s at 3 s and <= 0.002 after 7 s; compression 0.9 / 1.8 %; the
+  dam-break front at 0.5 s is 1.57 m (exact about 1.51 m), with run-up, a returning wave and slosh; the U-tube
+  overshoots and equalises by 5 s; a poke gives a crater and ripples that cross the pool. GPU time per frame:
+  0.59 / 0.72 / 0.79 ms at 1.8K / 5K / 10K. Details: `webgpu/WEBGPU_LOG.md`, "Classical PBF reference in the demo".
